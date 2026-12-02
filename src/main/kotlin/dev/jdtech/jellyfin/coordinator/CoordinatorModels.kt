@@ -67,18 +67,17 @@ data class CoordinatorEvent(
             if (!type.startsWith("video_")) null
             else
                 try {
-                    lenient.decodeFromJsonElement<CoordinatorVideoEvent>(data)
+                    eventDataJson.decodeFromJsonElement<CoordinatorVideoEvent>(data)
                 } catch (_: Exception) {
                     null
                 }
+}
 
-    private companion object {
-        val lenient = Json {
-            ignoreUnknownKeys = true
-            explicitNulls = false
-            coerceInputValues = true
-        }
-    }
+// For reading an event's data, which may carry fields this version doesn't know
+private val eventDataJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    coerceInputValues = true
 }
 
 /** What a `video_found`, `video_downloaded` or `video_failed` event says about the video. */
