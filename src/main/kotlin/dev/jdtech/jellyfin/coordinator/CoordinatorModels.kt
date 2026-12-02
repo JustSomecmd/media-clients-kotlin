@@ -51,6 +51,10 @@ object CoordinatorFeature {
     const val SUBSCRIPTION_EVENTS = "subscription_events"
     /** `jellyfin_item_added` (v0.2), while it's signed in to Jellyfin */
     const val JELLYFIN_EVENTS = "jellyfin_events"
+    /** `/api/links` (v0.3): what a video or episode is on the other servers */
+    const val LINKS = "links"
+    /** `/api/push` (v0.3): events pushed to the device's UnifiedPush endpoint */
+    const val UNIFIED_PUSH = "unified_push"
 }
 
 /** The event types the library knows. Apps ignore the rest, as the contract asks. */
@@ -69,6 +73,8 @@ object CoordinatorEventType {
     const val CHANNEL_UNSUBSCRIBED = "channel_unsubscribed"
     /** A movie, episode, video or music video was added to Jellyfin (v0.2) */
     const val JELLYFIN_ITEM_ADDED = "jellyfin_item_added"
+    /** Only pushed, by `POST /api/push/test`, with a null id (v0.3) */
+    const val PUSH_TEST = "push_test"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -79,6 +85,11 @@ data class CoordinatorEvent(
     val type: String,
     val at: String? = null,
     val data: JsonObject = JsonObject(emptyMap()),
+    /**
+     * Set on a pushed event too long for one push message (v0.3): its text was cut, or only [id],
+     * [type] and [at] are left. The whole event is in `GET /api/events`.
+     */
+    val cut: Boolean = false,
 ) {
     /** [data] of a `video_*` event; null for other types. */
     val video: CoordinatorVideoEvent?

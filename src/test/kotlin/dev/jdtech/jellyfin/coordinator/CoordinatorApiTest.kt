@@ -189,4 +189,102 @@ class CoordinatorApiTest {
         assertEquals(false, api.has(CoordinatorFeature.STREAM, fresh = true))
         assertEquals(2, server.requestCount)
     }
+
+    @Test
+    fun linksArePostedAndRead() = runBlocking {
+        server.enqueue(
+            json(
+                """{"links":[{"for":{"youtube_id":"JRWI136ytAA"},"youtube_id":"JRWI136ytAA",
+                "tubearchivist":{"youtube_id":"JRWI136ytAA","channel_id":"UC1"},
+                "jellyfin":[{"id":"8f2c","type":"Episode","name":"Ep","series_id":"s1","source":"tubearchivist","youtube_id":"JRWI136ytAA","jrwi_post":null},
+                {"id":"a1b9","type":"Episode","source":"jrwi","youtube_id":null,"jrwi_post":300}],
+                "jrwi":{"item_id":300,"show":"riptide","title":"T","posts":[{"post_id":298,"version":"audio","youtube_id":null,"archived":false,"handed_over":false},
+                {"post_id":301,"version":"youtube","youtube_id":"JRWI136ytAA","archived":false,"handed_over":false}]}},
+                {"for":{"jrwi_post":5},"youtube_id":null,"tubearchivist":null,"jellyfin":[],"jrwi":null}],
+                "indexed":{"jellyfin":"2026-12-02T08:40:00+00:00","jrwi":null}}"""
+            )
+        )
+
+        val answer = api.getLinks(youtubeIds = listOf("JRWI136ytAA"), jrwiPosts = listOf(5))
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/links", request.url.encodedPath)
+        assertEquals("Bearer mc_secret", request.headers["Authorization"])
+        val body = request.body?.utf8() ?: ""
+        assertTrue("\"youtube_ids\":[\"JRWI136ytAA\"]" in body, body)
+        assertTrue("\"jrwi_posts\":[5]" in body, body)
+        val link = answer.links[0]
+        assertEquals("UC1", link.tubearchivist?.channelId)
+        assertEquals("8f2c", link.jellyfinFromTa?.id)
+        assertEquals(300L, link.jellyfinFromJrwi?.jrwiPost)
+        assertEquals(2, link.jrwi?.posts?.size)
+        assertEquals(5L, answer.links[1].asked.jrwiPost)
+        assertTrue(answer.links[1].isEmpty)
+        assertNull(answer.indexed.jrwi)
+    }
+
+    @Test
+    fun manyLinksAreAskedInParts() = runBlocking {
+        server.enqueue(json("""{"links":[],"indexed":{}}"""))
+        server.enqueue(json("""{"links":[],"indexed":{"jellyfin":"x"}}"""))
+
+        val answer =
+            api.getLinks(youtubeIds = List(90) { "y$it" }, jellyfinIds = List(20) { "j$it" })
+
+        assertEquals(2, server.requestCount)
+        server.takeRequest()
+        val second = server.takeRequest().body?.utf8() ?: ""
+        assertTrue("\"youtube_ids\":[]" in second || "youtube_ids" !in second, second)
+        assertTrue("\"j10\"" in second && "\"j19\"" in second && "\"j9\"" !in second, second)
+        assertEquals("x", answer.indexed.jellyfin)
+    }
+
+    @Test
+    fun pushIsRegisteredWithItsKeys() = runBlocking {
+        server.enqueue(
+            json(
+                """{"push":{"endpoint":"https://ntfy.sh/up1?up=1","types":["video_downloaded"],
+                "last_sent":null,"last_error":null},"types":["video_found","video_downloaded"]}"""
+            )
+        )
+
+        val state = api.registerPush("https://ntfy.sh/up1?up=1", "BCVx", "BTBZ")
+
+        val request = server.takeRequest()
+        assertEquals("PUT", request.method)
+        val body = request.body?.utf8() ?: ""
+        assertTrue("\"p256dh\":\"BCVx\"" in body && "\"auth\":\"BTBZ\"" in body, body)
+        assertTrue("types" !in body, body)
+        assertEquals("https://ntfy.sh/up1?up=1", state.push?.endpoint)
+        assertEquals(2, state.types.size)
+    }
+
+    @Test
+    fun pushTestFailureCarriesItsCode() = runBlocking {
+        server.enqueue(json("""{"error":"ntfy answered 403","code":"push_failed"}""", code = 502))
+
+        val error = assertFailsWith<CoordinatorApiException> { api.testPush() }
+
+        assertEquals(CoordinatorApi.PUSH_FAILED, error.errorCode)
+        assertTrue("403" in (error.message ?: ""))
+    }
+
+    @Test
+    fun pushMessagesAreRead() {
+        val test = api.readPushMessage("""{"id":null,"type":"push_test","at":"x"}""".toByteArray())
+        assertEquals(CoordinatorPushMessage.Test, test)
+
+        val event =
+            api.readPushMessage(
+                """{"id":7,"type":"ta_blocked","at":"x","cut":true,
+                "data":{"task_id":"t","name":"download_pending"}}"""
+                    .toByteArray()
+            ) as CoordinatorPushMessage.Event
+        assertEquals(7L, event.event.id)
+        assertTrue(event.event.cut)
+        assertEquals("download_pending", event.event.taBlocked?.name)
+
+        assertNull(api.readPushMessage("not json".toByteArray()))
+    }
 }

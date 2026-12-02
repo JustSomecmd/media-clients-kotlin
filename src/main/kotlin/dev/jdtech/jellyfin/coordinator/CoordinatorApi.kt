@@ -17,8 +17,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * A request to the coordinator that came back with an error status. [errorCode] is the contract's
@@ -39,7 +41,8 @@ interface CoordinatorConfig {
 /**
  * Talks to the media coordinator (JustSomecmd/media-coordinator), which keeps what Tubedroid and
  * Winchivist share apart from JRWI: TubeArchivist's downloads and, in later phases, links between
- * the servers, progress and lists. Contract v0.1: the ping, events and the live stream.
+ * the servers, progress and lists. Contract v0.3: the ping, events, the live stream, links and
+ * UnifiedPush.
  */
 class CoordinatorApi(private val config: CoordinatorConfig) {
     private val client =
@@ -240,6 +243,112 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         return sseMessages(streamClient, request, ::failure)
     }
 
+    // Links (v0.3)
+
+    /**
+     * What these videos, Jellyfin items and archiver posts are on the other servers, one link per
+     * thing asked in the order asked. More than 100 are asked in turns. Needs
+     * [CoordinatorFeature.LINKS].
+     */
+    suspend fun getLinks(query: CoordinatorLinksQuery): CoordinatorLinks {
+        if (query.size == 0) return CoordinatorLinks()
+        val all = mutableListOf<CoordinatorLink>()
+        var indexed = CoordinatorLinksIndexed()
+        for (part in query.chunked(LINKS_PER_REQUEST)) {
+            val answer =
+                json.decodeFromString(
+                    CoordinatorLinks.serializer(),
+                    send(
+                        "POST",
+                        url("api/links"),
+                        json.encodeToString(CoordinatorLinksQuery.serializer(), part),
+                    ),
+                )
+            all += answer.links
+            indexed = answer.indexed
+        }
+        return CoordinatorLinks(all, indexed)
+    }
+
+    suspend fun getLinks(
+        youtubeIds: List<String> = emptyList(),
+        jellyfinIds: List<String> = emptyList(),
+        jrwiPosts: List<Long> = emptyList(),
+    ): CoordinatorLinks = getLinks(CoordinatorLinksQuery(youtubeIds, jellyfinIds, jrwiPosts))
+
+    // Push (v0.3)
+
+    /**
+     * Has the coordinator push this device's events to a UnifiedPush [endpoint], encrypted with the
+     * registration's [p256dh] public key and [auth] secret (both base64url, as the UnifiedPush
+     * connector gives them). [types] left null takes the coordinator's default. Replaces the
+     * device's earlier endpoint. Needs [CoordinatorFeature.UNIFIED_PUSH].
+     */
+    suspend fun registerPush(
+        endpoint: String,
+        p256dh: String,
+        auth: String,
+        types: List<String>? = null,
+    ): CoordinatorPushState =
+        json.decodeFromString(
+            CoordinatorPushState.serializer(),
+            send(
+                "PUT",
+                url("api/push"),
+                json.encodeToString(
+                    CoordinatorPushRegistration.serializer(),
+                    CoordinatorPushRegistration(endpoint, p256dh, auth, types),
+                ),
+            ),
+        )
+
+    /** This device's push registration, with [CoordinatorPushState.push] null when it has none. */
+    suspend fun getPush(): CoordinatorPushState =
+        try {
+            json.decodeFromString(CoordinatorPushState.serializer(), get(url("api/push")))
+        } catch (e: CoordinatorApiException) {
+            if (e.code == 404 && e.errorCode == NOT_FOUND) CoordinatorPushState() else throw e
+        }
+
+    /** Stops pushing to this device. Having none already isn't an error. */
+    suspend fun deletePush() {
+        try {
+            send("DELETE", url("api/push"), null)
+        } catch (e: CoordinatorApiException) {
+            if (e.code != 404) throw e
+        }
+    }
+
+    /**
+     * Has the coordinator push a test message now. Throws with [PUSH_FAILED] and the push server's
+     * answer when it couldn't.
+     */
+    suspend fun testPush() {
+        send("POST", url("api/push/test"), "{}")
+    }
+
+    /**
+     * Reads a push message's decrypted content: an event, or the test. Null for anything else, such
+     * as a message from another sender on the same endpoint.
+     */
+    fun readPushMessage(content: ByteArray): CoordinatorPushMessage? {
+        val message =
+            try {
+                json.parseToJsonElement(content.decodeToString()) as? JsonObject
+            } catch (_: Exception) {
+                null
+            } ?: return null
+        val type = (message["type"] as? JsonPrimitive)?.content ?: return null
+        if (type == CoordinatorEventType.PUSH_TEST) return CoordinatorPushMessage.Test
+        return try {
+            CoordinatorPushMessage.Event(
+                json.decodeFromJsonElement(CoordinatorEvent.serializer(), message)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun url(path: String, query: HttpUrl.Builder.() -> Unit = {}): HttpUrl {
         val base = baseUrl ?: throw IOException(NOT_SET_UP)
         val builder =
@@ -256,6 +365,11 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             .build()
 
     private suspend fun get(url: HttpUrl): String = execute(request(url, token))
+
+    private suspend fun send(method: String, url: HttpUrl, body: String?): String {
+        val requestBody = body?.toRequestBody(JSON_TYPE)
+        return execute(request(url, token).newBuilder().method(method, requestBody).build())
+    }
 
     private suspend fun execute(request: Request): String =
         withContext(Dispatchers.IO) {
@@ -279,6 +393,8 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             when {
                 errorCode == BAD_TOKEN -> "The coordinator didn't accept the device token"
                 errorCode == WRONG_KIND -> "That token is for the feed reader, not an app"
+                errorCode == PUSH_FAILED ->
+                    "The push server refused the message" + (detail?.let { ": $it" } ?: "")
                 detail != null -> detail
                 code == 401 || code == 403 -> "The coordinator didn't accept the device token"
                 code == 404 -> "The coordinator doesn't have this"
@@ -293,6 +409,21 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         const val BAD_TOKEN = "bad_token"
         const val WRONG_KIND = "wrong_kind"
         const val TOO_MANY_STREAMS = "too_many_streams"
+        const val NOT_FOUND = "not_found"
+        /** `POST /api/push/test` couldn't reach the push server (v0.3) */
+        const val PUSH_FAILED = "push_failed"
+
+        /** What the coordinator pushes when no types are given (contract v0.3) */
+        val DEFAULT_PUSH_TYPES =
+            listOf(
+                CoordinatorEventType.VIDEO_DOWNLOADED,
+                CoordinatorEventType.VIDEO_FAILED,
+                CoordinatorEventType.TA_BLOCKED,
+                CoordinatorEventType.JELLYFIN_ITEM_ADDED,
+            )
+
+        private const val LINKS_PER_REQUEST = 100
+        private val JSON_TYPE = "application/json".toMediaType()
 
         private const val NOT_SET_UP = "The media coordinator is not set up"
         private const val FEATURES_KEPT_MS = 15 * 60_000L
