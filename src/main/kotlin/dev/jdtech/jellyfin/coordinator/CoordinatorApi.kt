@@ -1,16 +1,15 @@
 package dev.jdtech.jellyfin.coordinator
 
+import dev.jdtech.jellyfin.sse.SseMessage
+import dev.jdtech.jellyfin.sse.sseMessages
+import dev.jdtech.jellyfin.sse.sseRetryDelay
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -20,10 +19,6 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.sse.EventSource
-import okhttp3.sse.EventSourceListener
-import okhttp3.sse.EventSources
 
 /**
  * A request to the coordinator that came back with an error status. [errorCode] is the contract's
@@ -108,15 +103,17 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     @Volatile private var featureCache: Triple<String, Set<String>, Long>? = null
 
     /**
-     * The coordinator's optional parts, as [CoordinatorFeature] names: read once, and again after a
-     * while or for another address. Empty when it isn't set up or can't be reached, so an app then
-     * does as it would without a coordinator.
+     * The coordinator's optional parts, as [CoordinatorFeature] names: read once, and again after
+     * 15 minutes, for another address, or with [fresh]. Some come and go with the coordinator's own
+     * connections (TubeArchivist, Jellyfin), so an app that stops doing something itself because
+     * one is listed asks again now and then. Empty when it isn't set up or can't be reached, so an
+     * app then does as it would without a coordinator.
      */
-    suspend fun features(): Set<String> {
+    suspend fun features(fresh: Boolean = false): Set<String> {
         val base = baseUrl ?: return emptySet()
         val now = System.currentTimeMillis()
         featureCache?.let { (url, features, at) ->
-            if (url == base && now - at < FEATURES_KEPT_MS) return features
+            if (!fresh && url == base && now - at < FEATURES_KEPT_MS) return features
         }
         return try {
             getPing().features.toSet()
@@ -127,7 +124,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         }
     }
 
-    suspend fun has(feature: String): Boolean = feature in features()
+    suspend fun has(feature: String, fresh: Boolean = false): Boolean = feature in features(fresh)
 
     // Events
 
@@ -201,7 +198,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             }
             if (failed) failures++
             // A stream that ended as planned (every 10 minutes) is picked up again at once
-            delay(if (failed) retryDelay(failures) else RECONNECT_MS)
+            delay(if (failed) sseRetryDelay(failures) else RECONNECT_MS)
         }
     }
 
@@ -232,55 +229,16 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         return last
     }
 
-    private class SseMessage(val type: String, val data: String)
-
     // One connection to the stream, ending when the coordinator closes it
-    private fun streamOnce(lastEventId: Long?): Flow<SseMessage> = callbackFlow {
+    private fun streamOnce(lastEventId: Long?): Flow<SseMessage> {
         val request =
             request(url("api/stream"), token ?: throw IOException(NOT_SET_UP))
                 .newBuilder()
                 .header("Accept", "text/event-stream")
                 .apply { lastEventId?.let { header("Last-Event-ID", it.toString()) } }
                 .build()
-        val listener =
-            object : EventSourceListener() {
-                override fun onEvent(
-                    eventSource: EventSource,
-                    id: String?,
-                    type: String?,
-                    data: String,
-                ) {
-                    trySend(SseMessage(type ?: "message", data))
-                }
-
-                override fun onClosed(eventSource: EventSource) {
-                    close()
-                }
-
-                override fun onFailure(
-                    eventSource: EventSource,
-                    t: Throwable?,
-                    response: Response?,
-                ) {
-                    val error =
-                        if (response != null && !response.isSuccessful) {
-                            val body =
-                                try {
-                                    response.body.string()
-                                } catch (_: Exception) {
-                                    ""
-                                }
-                            failure(response.code, body)
-                        } else {
-                            t as? IOException ?: IOException(t?.message ?: "The stream failed", t)
-                        }
-                    close(error)
-                }
-            }
-        val source = EventSources.createFactory(streamClient).newEventSource(request, listener)
-        awaitClose { source.cancel() }
+        return sseMessages(streamClient, request, ::failure)
     }
-        .buffer(Channel.UNLIMITED)
 
     private fun url(path: String, query: HttpUrl.Builder.() -> Unit = {}): HttpUrl {
         val base = baseUrl ?: throw IOException(NOT_SET_UP)
@@ -342,9 +300,5 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         private const val POLL_MS = 30_000L
         // Ten half-minutes of asking before the stream is tried again
         private const val POLL_ROUNDS = 10
-
-        /** How long to wait before trying again after [failures] failures in a row. */
-        internal fun retryDelay(failures: Int): Long =
-            (2_000L shl (failures - 1).coerceIn(0, 5)).coerceAtMost(60_000L)
     }
 }

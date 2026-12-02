@@ -2,6 +2,9 @@ package dev.jdtech.jellyfin.jrwi
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 // The JRWI archiver's API objects, as described in the project doc "JRWI archiver + Tubedroid
 // integration". Fields the archiver can leave out or set to null have defaults here.
@@ -55,6 +58,38 @@ object JrwiFeature {
     const val SHOW_COUNTS = "show_counts"
     /** A second API token, for the media coordinator (v0.33) */
     const val COORDINATOR_TOKEN = "coordinator_token"
+    /** `GET /api/stream`: events, progress saves and the status as they come (v0.34) */
+    const val STREAM = "stream"
+    /** `POST /api/tubearchivist/seen` (v0.34) */
+    const val TA_SEEN = "ta_seen"
+    /** `files_changed` events (v0.34) */
+    const val FILES_CHANGED = "files_changed"
+    /** `transcript_changed` events (v0.34) */
+    const val TRANSCRIPT_EVENTS = "transcript_events"
+    /** `job_waiting`, `job_claimed`, `job_released` and `job_timed` events (v0.34) */
+    const val JOB_EVENTS = "job_events"
+}
+
+/** The archiver's event types. Apps ignore the rest, as the contract asks. */
+object JrwiEventType {
+    /** An item has finished archiving */
+    const val NEW_ITEM = "new_item"
+    /** An item's archived video was deleted because TubeArchivist has it (v0.15) */
+    const val VIDEO_HANDED_OVER = "video_handed_over"
+    const val CHECK_FAILED = "check_failed"
+    const val LOGIN_FAILED = "login_failed"
+    /** Files the archiver changed in Jellyfin's folder (v0.34) */
+    const val FILES_CHANGED = "files_changed"
+    /** An episode's transcript lines changed, so a kept copy can be fetched again (v0.34) */
+    const val TRANSCRIPT_CHANGED = "transcript_changed"
+    /** An episode waits to be heard and nobody has claimed it (v0.34) */
+    const val JOB_WAITING = "job_waiting"
+    /** Someone claimed an episode to hear it, the server's own hearing included (v0.34) */
+    const val JOB_CLAIMED = "job_claimed"
+    /** A claim was let go of, or the server stopped hearing it without a timing (v0.34) */
+    const val JOB_RELEASED = "job_released"
+    /** An episode was heard (v0.34) */
+    const val JOB_TIMED = "job_timed"
 }
 
 /**
@@ -492,7 +527,121 @@ data class JrwiEvent(
     @SerialName("post_id") val postId: Long? = null,
     val title: String? = null,
     val message: String? = null,
+    /** What the event carries beyond its post and message (v0.34), on the types that have it */
+    val data: JsonObject? = null,
+) {
+    /** [data] of a `files_changed` event; null for other types. */
+    val filesChanged: JrwiFilesChanged?
+        get() = if (type == JrwiEventType.FILES_CHANGED) readData() else null
+
+    /** [data] of a `transcript_changed` event; null for other types. */
+    val transcriptChange: JrwiTranscriptChange?
+        get() = if (type == JrwiEventType.TRANSCRIPT_CHANGED) readData() else null
+
+    /** [data] of a `job_*` event; null for other types. */
+    val job: JrwiJobEvent?
+        get() = if (type.startsWith("job_")) readData() else null
+
+    private inline fun <reified T> readData(): T? {
+        val data = data ?: return null
+        return try {
+            eventDataJson.decodeFromJsonElement<T>(data)
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+// For reading an event's data, which may carry fields this version doesn't know
+private val eventDataJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    coerceInputValues = true
+}
+
+/**
+ * What a `files_changed` event says: paths relative to Jellyfin's folder, each `created`,
+ * `modified` or `deleted`. With [all], too many to list: the whole folder changed.
+ */
+@Serializable
+data class JrwiFilesChanged(
+    val all: Boolean = false,
+    val count: Int = 0,
+    val paths: List<JrwiChangedPath> = emptyList(),
 )
+
+@Serializable data class JrwiChangedPath(val path: String, val change: String = "modified")
+
+/**
+ * What a `transcript_changed` event says. [why] is `read` (read again), `timed` (a new timing in
+ * use) or `shift` (moved on its admin page).
+ */
+@Serializable
+data class JrwiTranscriptChange(
+    @SerialName("item_id") val itemId: Long,
+    val why: String? = null,
+    val aligned: Boolean? = null,
+)
+
+/**
+ * What a `job_*` event says about an episode to be heard: [by] and [until] on a claim (`server` and
+ * null for the archiver's own hearing), [by] on a release, [model], [source] (`server` or `pc`) and
+ * [replaced] once it's heard.
+ */
+@Serializable
+data class JrwiJobEvent(
+    @SerialName("item_id") val itemId: Long,
+    val by: String? = null,
+    val until: String? = null,
+    val model: String? = null,
+    val source: String? = null,
+    val replaced: Boolean? = null,
+)
+
+/**
+ * A progress save as the archiver's stream tells it (v0.34): the item, and what the save left the
+ * archive holding, in the timeline of the post it was saved to.
+ */
+@Serializable
+data class JrwiProgressSaved(
+    @SerialName("item_id") val itemId: Long,
+    @SerialName("post_id") val postId: Long? = null,
+    val position: Double = 0.0,
+    val duration: Double? = null,
+    val finished: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    val device: String? = null,
+    val player: String? = null,
+) {
+    val progress: JrwiProgress
+        get() = JrwiProgress(postId, position, duration, finished, updatedAt, device, player)
+}
+
+/** What following the archiver brings, in order. */
+sealed interface JrwiUpdate {
+    /** Connected (again); [lastId] is the newest event at that moment. */
+    data class Ready(val lastId: Long?) : JrwiUpdate
+
+    /** An event, in order, once. */
+    data class Event(val event: JrwiEvent) : JrwiUpdate
+
+    /**
+     * A progress save, by an app or the web app. Not kept: one missed while away is read with `GET
+     * /api/progress/{postId}`.
+     */
+    data class Progress(val saved: JrwiProgressSaved) : JrwiUpdate
+
+    /** What a check or the background is doing, at most every 2 seconds. Not kept. */
+    data class Status(val status: JrwiStatus) : JrwiUpdate
+
+    /**
+     * The stream can't be held (an older archiver, or 16 streams already open); events now come by
+     * asking every half minute until it can. Progress and the status don't come this way.
+     */
+    data object Polling : JrwiUpdate
+}
+
+@Serializable internal data class JrwiReady(@SerialName("last_id") val lastId: Long? = null)
 
 /**
  * The site's private podcast feed as the archiver reads it, as its admin page shows it: whether

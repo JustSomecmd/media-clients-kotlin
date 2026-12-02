@@ -150,8 +150,43 @@ class CoordinatorApiTest {
 
     @Test
     fun retriesWaitLongerUpToAMinute() {
-        assertEquals(2_000L, CoordinatorApi.retryDelay(1))
-        assertEquals(4_000L, CoordinatorApi.retryDelay(2))
-        assertEquals(60_000L, CoordinatorApi.retryDelay(10))
+        assertEquals(2_000L, dev.jdtech.jellyfin.sse.sseRetryDelay(1))
+        assertEquals(4_000L, dev.jdtech.jellyfin.sse.sseRetryDelay(2))
+        assertEquals(60_000L, dev.jdtech.jellyfin.sse.sseRetryDelay(10))
+    }
+
+    @Test
+    fun phaseOneEventsReadWithTheirData() = runBlocking {
+        server.enqueue(
+            json(
+                """{"events":[
+                {"id":10,"type":"ta_blocked","data":{"task_id":"t1","name":"download_pending",
+                "label":"The download queue","date_done":"2026-12-02T08:00:00+00:00","message":"YouTube bot detection, abort!"}},
+                {"id":11,"type":"channel_subscribed","data":{"channel_id":"UC1","channel":"A channel"}},
+                {"id":12,"type":"jellyfin_item_added","data":{"jellyfin_id":"abc","name":"Pilot","type":"Episode",
+                "series":"A show","season":1,"episode":1,"provider_ids":{"Tvdb":"123"}}}],"last_id":12}"""
+            )
+        )
+
+        val events = api.getEvents(after = 9).events
+
+        assertEquals("download_pending", events[0].taBlocked?.name)
+        assertNull(events[0].channel)
+        assertEquals("UC1", events[1].channel?.channelId)
+        val item = events[2].jellyfinItem
+        assertEquals("abc", item?.jellyfinId)
+        assertEquals(1, item?.episode)
+        assertEquals("123", item?.providerIds?.get("Tvdb"))
+    }
+
+    @Test
+    fun freshFeaturesAskAgain() = runBlocking {
+        server.enqueue(json(ping))
+        server.enqueue(json(ping.replace(",\"stream\"", "")))
+
+        assertTrue(api.has(CoordinatorFeature.STREAM))
+        assertTrue(api.has(CoordinatorFeature.STREAM))
+        assertEquals(false, api.has(CoordinatorFeature.STREAM, fresh = true))
+        assertEquals(2, server.requestCount)
     }
 }

@@ -1,9 +1,16 @@
 package dev.jdtech.jellyfin.jrwi
 
+import dev.jdtech.jellyfin.sse.SseMessage
+import dev.jdtech.jellyfin.sse.sseMessages
+import dev.jdtech.jellyfin.sse.sseRetryDelay
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
@@ -44,6 +51,9 @@ class JrwiApi(private val config: JrwiConfig) {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
+
+    // The stream sends a keep-alive every 15 seconds, so 45 quiet seconds means it's gone
+    private val streamClient = client.newBuilder().readTimeout(45, TimeUnit.SECONDS).build()
 
     val json = Json {
         ignoreUnknownKeys = true
@@ -497,6 +507,134 @@ class JrwiApi(private val config: JrwiConfig) {
             },
         )
 
+    /**
+     * Follows the archiver while collected (v0.34, `stream`): its events, each once and in order,
+     * picked up again with `Last-Event-ID` whenever the stream ends (every 10 minutes) or drops,
+     * and its progress saves and status as they come. Starts after the event [after], or from now
+     * when null. Without the stream (an archiver whose ping doesn't list it, or 16 streams already
+     * open) it asks `GET /api/events?after=` every half minute for a while, which needs
+     * `event_ids`, and then tries the stream again.
+     *
+     * Ends with a [JrwiApiException] when the token is refused; other failures are retried, waiting
+     * longer each time up to a minute.
+     */
+    fun follow(after: Long? = null): Flow<JrwiUpdate> = flow {
+        var last = after
+        var failures = 0
+        while (true) {
+            if (has(JrwiFeature.STREAM) == false) {
+                emit(JrwiUpdate.Polling)
+                last = poll(last)
+                continue
+            }
+            var failed = false
+            try {
+                streamOnce(last).collect { message ->
+                    when (message.type) {
+                        "ready" -> {
+                            val ready = runCatching {
+                                json.decodeFromString(JrwiReady.serializer(), message.data)
+                            }
+                                .getOrDefault(JrwiReady())
+                            if (last == null) last = ready.lastId
+                            failures = 0
+                            emit(JrwiUpdate.Ready(ready.lastId))
+                        }
+                        "progress" -> runCatching {
+                                json.decodeFromString(
+                                    JrwiProgressSaved.serializer(),
+                                    message.data,
+                                )
+                            }
+                                .getOrNull()
+                                ?.let { emit(JrwiUpdate.Progress(it)) }
+                        "status" -> runCatching {
+                                json.decodeFromString(JrwiStatus.serializer(), message.data)
+                            }
+                                .getOrNull()
+                                ?.let { emit(JrwiUpdate.Status(it)) }
+                        else -> {
+                            val event =
+                                runCatching {
+                                    json.decodeFromString(JrwiEvent.serializer(), message.data)
+                                }
+                                    .getOrNull() ?: return@collect
+                            val id = event.id
+                            val seen = last
+                            if (id == null || seen == null || id > seen) {
+                                if (id != null) last = id
+                                emit(JrwiUpdate.Event(event))
+                            }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: JrwiApiException) {
+                if (e.code == 401 || e.code == 403) throw e
+                if (e.code == 503 || e.code == 404) {
+                    emit(JrwiUpdate.Polling)
+                    last = poll(last)
+                    continue
+                }
+                failed = true
+            } catch (_: IOException) {
+                failed = true
+            }
+            if (failed) failures++
+            // A stream that ended as planned (every 10 minutes) is picked up again at once
+            delay(if (failed) sseRetryDelay(failures) else RECONNECT_MS)
+        }
+    }
+
+    // Asks for events every half minute for a while, in place of the stream
+    private suspend fun FlowCollector<JrwiUpdate>.poll(start: Long?): Long? {
+        var last = start
+        repeat(POLL_ROUNDS) {
+            delay(POLL_MS)
+            val events =
+                try {
+                    getEvents(after = last)
+                } catch (e: JrwiApiException) {
+                    if (e.code == 401 || e.code == 403) throw e
+                    return@repeat
+                } catch (_: IOException) {
+                    return@repeat
+                }
+            val numbered = events.filter { it.id != null }.sortedBy { it.id }
+            val seen = last
+            if (seen == null) {
+                // From now on: what's there already was before
+                last = numbered.lastOrNull()?.id
+                return@repeat
+            }
+            for (event in numbered) {
+                val id = event.id ?: continue
+                if (id > (last ?: seen)) {
+                    last = id
+                    emit(JrwiUpdate.Event(event))
+                }
+            }
+        }
+        return last
+    }
+
+    // One connection to the stream, ending when the archiver closes it
+    private fun streamOnce(lastEventId: Long?): Flow<SseMessage> {
+        val request =
+            Request.Builder()
+                .url(url("api/stream") {})
+                .header("Accept", "text/event-stream")
+                .apply {
+                    authHeader?.let { header("Authorization", it) }
+                    lastEventId?.let { header("Last-Event-ID", it.toString()) }
+                }
+                .build()
+        return sseMessages(streamClient, request) { code, body ->
+            JrwiApiException(code, errorMessage(code, body))
+        }
+    }
+
     suspend fun getProblems(): List<JrwiProblem> =
         json.decodeFromString(ListSerializer(JrwiProblem.serializer()), get("api/problems"))
 
@@ -554,6 +692,10 @@ class JrwiApi(private val config: JrwiConfig) {
 
     companion object {
         const val PAGE_SIZE = 50
+        private const val RECONNECT_MS = 1_000L
+        private const val POLL_MS = 30_000L
+        // Ten half-minutes of asking before the stream is tried again
+        private const val POLL_ROUNDS = 10
         // The archiver keeps device and player names up to this long
         private const val MAX_NAME = 64
         // How long the archiver's features are kept before its ping is read again

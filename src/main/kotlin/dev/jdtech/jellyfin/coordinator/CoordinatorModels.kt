@@ -40,6 +40,17 @@ object CoordinatorFeature {
     const val STREAM = "stream"
     /** The `video_*` events (v0.1) */
     const val VIDEO_EVENTS = "video_events"
+    /**
+     * `ta_blocked` events (v0.2), while the coordinator has a TubeArchivist token. An app that
+     * checks TubeArchivist's tasks for bot detection itself stops while this is listed.
+     */
+    const val TA_BLOCKED = "ta_blocked"
+    /**
+     * `channel_subscribed` and `channel_unsubscribed` (v0.2), while it has a TubeArchivist token
+     */
+    const val SUBSCRIPTION_EVENTS = "subscription_events"
+    /** `jellyfin_item_added` (v0.2), while it's signed in to Jellyfin */
+    const val JELLYFIN_EVENTS = "jellyfin_events"
 }
 
 /** The event types the library knows. Apps ignore the rest, as the contract asks. */
@@ -50,6 +61,14 @@ object CoordinatorEventType {
     const val VIDEO_DOWNLOADED = "video_downloaded"
     /** TubeArchivist didn't take it and the coordinator has given up; `message` says why */
     const val VIDEO_FAILED = "video_failed"
+    /** YouTube's bot detection stopped a TubeArchivist task (v0.2) */
+    const val TA_BLOCKED = "ta_blocked"
+    /** A channel was subscribed in TubeArchivist (v0.2) */
+    const val CHANNEL_SUBSCRIBED = "channel_subscribed"
+    /** A channel was unsubscribed in TubeArchivist (v0.2) */
+    const val CHANNEL_UNSUBSCRIBED = "channel_unsubscribed"
+    /** A movie, episode, video or music video was added to Jellyfin (v0.2) */
+    const val JELLYFIN_ITEM_ADDED = "jellyfin_item_added"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -63,14 +82,32 @@ data class CoordinatorEvent(
 ) {
     /** [data] of a `video_*` event; null for other types. */
     val video: CoordinatorVideoEvent?
+        get() = if (type.startsWith("video_")) readData() else null
+
+    /** [data] of a `ta_blocked` event; null for other types. */
+    val taBlocked: CoordinatorTaBlocked?
+        get() = if (type == CoordinatorEventType.TA_BLOCKED) readData() else null
+
+    /** [data] of a `channel_subscribed` or `channel_unsubscribed` event; null for other types. */
+    val channel: CoordinatorChannelEvent?
         get() =
-            if (!type.startsWith("video_")) null
-            else
-                try {
-                    eventDataJson.decodeFromJsonElement<CoordinatorVideoEvent>(data)
-                } catch (_: Exception) {
-                    null
-                }
+            if (
+                type == CoordinatorEventType.CHANNEL_SUBSCRIBED ||
+                    type == CoordinatorEventType.CHANNEL_UNSUBSCRIBED
+            )
+                readData()
+            else null
+
+    /** [data] of a `jellyfin_item_added` event; null for other types. */
+    val jellyfinItem: CoordinatorJellyfinItem?
+        get() = if (type == CoordinatorEventType.JELLYFIN_ITEM_ADDED) readData() else null
+
+    private inline fun <reified T> readData(): T? =
+        try {
+            eventDataJson.decodeFromJsonElement<T>(data)
+        } catch (_: Exception) {
+            null
+        }
 }
 
 // For reading an event's data, which may carry fields this version doesn't know
@@ -93,6 +130,44 @@ data class CoordinatorVideoEvent(
     @SerialName("found_at") val foundAt: String? = null,
     /** Why it failed, on `video_failed` */
     val message: String? = null,
+)
+
+/** What a `ta_blocked` event says: which TubeArchivist task YouTube's bot detection stopped. */
+@Serializable
+data class CoordinatorTaBlocked(
+    @SerialName("task_id") val taskId: String,
+    /** TubeArchivist's task name, such as `download_pending` */
+    val name: String? = null,
+    /** The task in words, such as "The download queue" */
+    val label: String? = null,
+    @SerialName("date_done") val dateDone: String? = null,
+    /** The start of TubeArchivist's error, up to 300 characters */
+    val message: String? = null,
+)
+
+/** What a `channel_subscribed` or `channel_unsubscribed` event says. */
+@Serializable
+data class CoordinatorChannelEvent(
+    @SerialName("channel_id") val channelId: String,
+    /** The channel's name */
+    val channel: String? = null,
+)
+
+/** What a `jellyfin_item_added` event says about the new item. */
+@Serializable
+data class CoordinatorJellyfinItem(
+    @SerialName("jellyfin_id") val jellyfinId: String,
+    val name: String? = null,
+    /** Jellyfin's item type: `Movie`, `Episode`, `Video` or `MusicVideo` */
+    val type: String? = null,
+    val created: String? = null,
+    val path: String? = null,
+    @SerialName("provider_ids") val providerIds: Map<String, String> = emptyMap(),
+    /** For an episode: its series' name, season and episode numbers */
+    val series: String? = null,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val year: Int? = null,
 )
 
 /**
