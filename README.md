@@ -4,7 +4,7 @@ The API clients and models Tubedroid (the Android app, `JustSomecmd/findroid`, b
 
 - `dev.jdtech.jellyfin.jrwi`: the JRWI archiver's API (`JrwiApi`) and its objects.
 - `dev.jdtech.jellyfin.tubearchivist`: TubeArchivist's API (`TaApi`), its objects, playlists and the playlist resume places both apps share (`TaPlaylistSessionSync`).
-- Later, the media coordinator's client, as its contract is written.
+- `dev.jdtech.jellyfin.coordinator`: the media coordinator's API (`CoordinatorApi`), following its contract (`claude/coordinator-contract.md`).
 
 The packages keep the names they had as modules in both apps, so moving an app over changes no imports.
 
@@ -25,11 +25,11 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("com.github.JustSomecmd:media-clients-kotlin:0.1.0")
+    implementation("com.github.JustSomecmd:media-clients-kotlin:0.2.0")
 }
 ```
 
-It brings OkHttp and kotlinx-serialization-json as `api` dependencies.
+It brings OkHttp and kotlinx-serialization-json as `api` dependencies, and okhttp-sse for the coordinator's stream.
 
 ## Building
 
