@@ -25,7 +25,7 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("com.github.JustSomecmd:media-clients-kotlin:0.2.0")
+    implementation("com.github.JustSomecmd:media-clients-kotlin:0.3.0")
 }
 ```
 

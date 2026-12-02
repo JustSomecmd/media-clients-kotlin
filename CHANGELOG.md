@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+
+- **The archiver's stream** (v0.34): `JrwiApi.follow(after)`, a `Flow<JrwiUpdate>` of `Ready`, `Event` (each once, in order, picked up again with `Last-Event-ID`), `Progress` (`JrwiProgressSaved`, with the item and `device`/`player`) and `Status` (`JrwiStatus`). Without the stream (the ping doesn't list `stream`, a `404`, or `503` with 16 streams open) it emits `Polling` and asks `GET /api/events?after=` every half minute for five minutes, which needs `event_ids`, then tries the stream again. A refused token (`401`, `403`) ends it with `JrwiApiException`.
+- **The archiver's events:** `JrwiEvent.data`, with `filesChanged`, `transcriptChange` and `job` reading it; `JrwiEventType`; feature names `STREAM`, `TA_SEEN`, `FILES_CHANGED`, `TRANSCRIPT_EVENTS` and `JOB_EVENTS`.
+- **The coordinator's v0.2:** feature names `TA_BLOCKED`, `SUBSCRIPTION_EVENTS` and `JELLYFIN_EVENTS`; event types `ta_blocked`, `channel_subscribed`, `channel_unsubscribed` and `jellyfin_item_added`, read with `CoordinatorEvent.taBlocked`, `channel` and `jellyfinItem`. `features(fresh = true)` and `has(…, fresh = true)` ask the ping again, as the v0.2 features come and go with the coordinator's connections.
+- Both streams share one internal helper; no change to `CoordinatorApi.follow`'s behaviour.
+
 ## 0.2.0 (2026-12-02)
 
 - **The media coordinator's client** (`dev.jdtech.jellyfin.coordinator`), for contract v0.1: `CoordinatorApi.check` (an address and token in one request, naming the token's device), `getPing`, `features`/`has`, `getEvents(after, limit)`, and `follow(after)`, the live stream as a flow, picked up again with `Last-Event-ID` when it ends or drops, asking every half minute while the stream can't be held, and ending with a `CoordinatorApiException` when the token is refused. The token goes in `Authorization: Bearer`, never in the address. Adds `okhttp-sse` 5.5.1.
