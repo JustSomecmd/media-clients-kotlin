@@ -12,7 +12,7 @@ Planned and tracked in `claude/coordinator-plan.md` in the Multimedia Server pro
 
 ## Using it
 
-Releases are git tags, built by [JitPack](https://jitpack.io/#JustSomecmd/media-clients-kotlin) on request, so no token is needed.
+Releases are git tags, built by [JitPack](https://jitpack.io/#JustSomecmd/media-clients-kotlin) on request, so no token is needed. A release is made by raising `version` in `gradle.properties` on `main`, with a line in `CHANGELOG.md`: the Release workflow builds, tests and tags it.
 
 ```kotlin
 // settings.gradle.kts

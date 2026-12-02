@@ -1,0 +1,72 @@
+# Tags a release when the version in gradle.properties changes on main, once the build and tests
+# pass. JitPack builds the tag the first time an app asks for it.
+
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: Test and tag
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        run: |
+          version=$(sed -n 's/^version=//p' gradle.properties)
+          if [ -z "$version" ]; then
+            echo "::error::No version= line in gradle.properties"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+            echo "EXISTS=true" >> "$GITHUB_ENV"
+            echo "$version is already tagged; nothing to release."
+          fi
+
+      - name: Set up JDK
+        if: env.EXISTS != 'true'
+        uses: actions/setup-java@v6
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Set up Gradle
+        if: env.EXISTS != 'true'
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build and test
+        if: env.EXISTS != 'true'
+        run: ./gradlew build
+
+      - name: Publish release
+        if: env.EXISTS != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Built from ${{ github.sha }}. Changes are in CHANGELOG.md.
+
+            ```kotlin
+            implementation("com.github.JustSomecmd:media-clients-kotlin:${{ env.VERSION }}")
+            ```
+            with `maven("https://jitpack.io")` among the repositories.

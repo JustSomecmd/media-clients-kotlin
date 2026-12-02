@@ -10,8 +10,7 @@ plugins {
 
 group = "com.github.JustSomecmd"
 
-// JitPack sets VERSION to the tag it builds
-version = System.getenv("VERSION") ?: "dev"
+// The version is in gradle.properties; changing it on main tags a release
 
 // Winchivist's installer carries Java 17, so the bytecode is for 17
 kotlin { jvmToolchain(17) }
