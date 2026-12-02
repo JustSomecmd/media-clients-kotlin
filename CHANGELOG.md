@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-02)
+
+- **The coordinator's links** (v0.3, feature `LINKS`): `CoordinatorApi.getLinks(youtubeIds, jellyfinIds, jrwiPosts)` or `getLinks(CoordinatorLinksQuery)`, sent as `POST /api/links` and asked 100 at a time, one `CoordinatorLink` per thing asked in the order asked. A link has `asked` (the contract's `for`), `youtubeId`, `tubearchivist`, `jellyfin` (with `jellyfinFromTa` and `jellyfinFromJrwi`), `jrwi` with its posts, `series` and `isEmpty`. `CoordinatorLinks.indexed` says when each server was last read whole; while one is null, keep your own lookup for it.
+- **UnifiedPush registration** (v0.3, feature `UNIFIED_PUSH`): `registerPush(endpoint, p256dh, auth, types)`, `getPush()` (null `push` when none), `deletePush()` and `testPush()` (throws with `PUSH_FAILED`). `readPushMessage(bytes)` reads a decrypted message as `CoordinatorPushMessage.Event` or `Test`. `CoordinatorApi.DEFAULT_PUSH_TYPES` is the coordinator's default.
+- `CoordinatorEvent.cut`, set on a pushed event too long for one message; event type `PUSH_TEST`.
+
 ## 0.3.0 (2026-12-02)
 
 - **The archiver's stream** (v0.34): `JrwiApi.follow(after)`, a `Flow<JrwiUpdate>` of `Ready`, `Event` (each once, in order, picked up again with `Last-Event-ID`), `Progress` (`JrwiProgressSaved`, with the item and `device`/`player`) and `Status` (`JrwiStatus`). Without the stream (the ping doesn't list `stream`, a `404`, or `503` with 16 streams open) it emits `Polling` and asks `GET /api/events?after=` every half minute for five minutes, which needs `event_ids`, then tries the stream again. A refused token (`401`, `403`) ends it with `JrwiApiException`.
