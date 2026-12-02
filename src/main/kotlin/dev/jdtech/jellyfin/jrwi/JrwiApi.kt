@@ -6,6 +6,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -362,13 +363,20 @@ class JrwiApi(private val config: JrwiConfig) {
      * with this ID. The archiver moves it to the other version's timeline itself. [updatedAt] is
      * when progress sent later was made, such as without a connection: the archiver then keeps
      * whichever of its own and this is newer (archiver 0.5.0 or newer).
+     *
+     * A null [finished] leaves it out, for the archiver to decide from the position (v0.22, the
+     * ping's `watched` feature); true or false decides it outright, as a watched button does.
+     * [device] and [player] say which device and which of its players saved it (v0.33,
+     * `save_device`); older archivers ignore them.
      */
     suspend fun setProgress(
         postId: Long,
         position: Double,
         duration: Double?,
-        finished: Boolean,
+        finished: Boolean?,
         updatedAt: String? = null,
+        device: String? = null,
+        player: String? = null,
     ): JrwiProgress =
         decode(
             send(
@@ -377,8 +385,10 @@ class JrwiApi(private val config: JrwiConfig) {
                 buildJsonObject {
                         put("position", position)
                         duration?.let { put("duration", it) }
-                        put("finished", finished)
+                        finished?.let { put("finished", it) }
                         updatedAt?.let { put("updated_at", it) }
+                        device?.let { put("device", it.take(MAX_NAME)) }
+                        player?.let { put("player", it.take(MAX_NAME)) }
                     }
                     .toString()
                     .toRequestBody(JSON_TYPE),
@@ -454,10 +464,37 @@ class JrwiApi(private val config: JrwiConfig) {
         send("POST", url("api/podcast/read") {}, "".toRequestBody(JSON_TYPE))
     }
 
-    suspend fun getEvents(since: String? = null): List<JrwiEvent> =
+    /**
+     * The archiver's recent events, newest first: those after the time [since], or since v0.33
+     * (`event_ids`) those after the event [after], which misses none made in the same second.
+     */
+    suspend fun getEvents(since: String? = null, after: Long? = null): List<JrwiEvent> =
         json.decodeFromString(
             ListSerializer(JrwiEvent.serializer()),
-            get("api/events") { since?.let { addQueryParameter("since", it) } },
+            get("api/events") {
+                since?.let { addQueryParameter("since", it) }
+                after?.let { addQueryParameter("after", it.toString()) }
+            },
+        )
+
+    /**
+     * The item after the one with this post ID in its show's tab (v0.33, `next`), in the tab's own
+     * order, with its `progress`; null after the last one. [show] and [tab] pick another of the
+     * item's places; [kind] `video` or `audio` skips items without one.
+     */
+    suspend fun getNext(
+        postId: Long,
+        show: String? = null,
+        tab: String? = null,
+        kind: String? = null,
+    ): JrwiItem? =
+        json.decodeFromString(
+            JrwiItem.serializer().nullable,
+            get("api/items/$postId/next") {
+                show?.let { addQueryParameter("show", it) }
+                tab?.let { addQueryParameter("tab", it) }
+                kind?.let { addQueryParameter("kind", it) }
+            },
         )
 
     suspend fun getProblems(): List<JrwiProblem> =
@@ -517,6 +554,8 @@ class JrwiApi(private val config: JrwiConfig) {
 
     companion object {
         const val PAGE_SIZE = 50
+        // The archiver keeps device and player names up to this long
+        private const val MAX_NAME = 64
         // How long the archiver's features are kept before its ping is read again
         private const val FEATURES_KEPT_MS = 15 * 60_000L
         private val JSON_TYPE = "application/json".toMediaType()

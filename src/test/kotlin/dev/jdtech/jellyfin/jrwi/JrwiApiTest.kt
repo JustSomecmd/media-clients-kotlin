@@ -71,4 +71,48 @@ class JrwiApiTest {
         assertNull(api.fileUrl(""))
         assertNull(api(url = null).fileUrl("/files/x"))
     }
+
+    @Test
+    fun aSaveWithoutFinishedLeavesItToTheArchiverAndSaysWhoSavedIt() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"post_id":300,"position":12.5,"finished":false,"device":"Pixel","player":"p1"}"""
+                )
+                .build()
+        )
+
+        val saved =
+            api().setProgress(300, 12.5, 600.0, finished = null, device = "Pixel", player = "p1")
+
+        assertEquals("Pixel", saved.device)
+        assertEquals("p1", saved.player)
+        val body = server.takeRequest().body?.utf8() ?: ""
+        assertEquals(false, body.contains("finished"))
+        assertEquals(true, body.contains("\"player\":\"p1\""))
+    }
+
+    @Test
+    fun nextIsNullAfterTheLastItem() = runTest {
+        server.enqueue(MockResponse.Builder().body("""{"id":301,"title":"Next one"}""").build())
+        server.enqueue(MockResponse.Builder().body("null").build())
+
+        assertEquals(301L, api().getNext(300, kind = "video")?.id)
+        assertNull(api().getNext(301))
+        val first = server.takeRequest()
+        assertEquals("/api/items/300/next", first.url.encodedPath)
+        assertEquals("video", first.url.queryParameter("kind"))
+    }
+
+    @Test
+    fun eventsAfterAnId() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body("""[{"id":12,"type":"new_post","at":"2026-12-02T08:00:00+00:00"}]""")
+                .build()
+        )
+
+        assertEquals(12L, api().getEvents(after = 11).single().id)
+        assertEquals("11", server.takeRequest().url.queryParameter("after"))
+    }
 }

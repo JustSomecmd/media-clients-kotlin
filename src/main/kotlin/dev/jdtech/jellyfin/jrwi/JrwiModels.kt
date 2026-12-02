@@ -14,6 +14,11 @@ data class JrwiPing(
     val contract: String? = null,
     /** Its optional parts (v0.17), as [JrwiFeature] names; null before 0.9.7. */
     val features: List<String>? = null,
+    /**
+     * How many seconds before the end of a version an episode counts as watched (v0.22), from the
+     * archiver's settings; null before 0.11.0.
+     */
+    @SerialName("watched_left") val watchedLeft: Double? = null,
 )
 
 /** The names of the archiver's optional parts in its ping (v0.17). */
@@ -36,6 +41,20 @@ object JrwiFeature {
     const val PODCAST = "podcast"
     /** `GET /api/transcript/{postId}`: an episode's transcript, timed by the archiver (v0.23) */
     const val TRANSCRIPT = "transcript"
+    /** The archiver decides when an episode is watched, for saves without `finished` (v0.22) */
+    const val WATCHED = "watched"
+    /** `id` on events, and `after` on `GET /api/events` (v0.33) */
+    const val EVENT_IDS = "event_ids"
+    /** `device` and `player` on progress saves (v0.33) */
+    const val SAVE_DEVICE = "save_device"
+    /** A kept video's YouTube post takes positions in the YouTube video's timeline (v0.33) */
+    const val YOUTUBE_PROGRESS = "youtube_progress"
+    /** `GET /api/items/{postId}/next` (v0.33) */
+    const val NEXT = "next"
+    /** `shows` in `GET /api/stats` (v0.33) */
+    const val SHOW_COUNTS = "show_counts"
+    /** A second API token, for the media coordinator (v0.33) */
+    const val COORDINATOR_TOKEN = "coordinator_token"
 }
 
 /**
@@ -393,6 +412,10 @@ data class JrwiProgress(
     val duration: Double? = null,
     val finished: Boolean = false,
     @SerialName("updated_at") val updatedAt: String? = null,
+    /** The device whose save holds this place (v0.33), such as "Pixel"; null when it didn't say. */
+    val device: String? = null,
+    /** Which player on that device saved it (v0.33), an ID it made when it opened. */
+    val player: String? = null,
 )
 
 @Serializable
@@ -462,6 +485,8 @@ data class JrwiDisk(
 /** Something that happened on the archiver: new_item, check_failed or login_failed. */
 @Serializable
 data class JrwiEvent(
+    /** A number that only goes up (v0.33), for `after`; null from older archivers. */
+    val id: Long? = null,
     val type: String,
     val at: String,
     @SerialName("post_id") val postId: Long? = null,

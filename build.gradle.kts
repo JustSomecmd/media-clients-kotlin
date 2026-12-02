@@ -1,5 +1,5 @@
 // API clients and models shared by Tubedroid (Android) and Winchivist (Compose for Desktop):
-// the JRWI archiver's and TubeArchivist's, and later the media coordinator's.
+// the JRWI archiver's, TubeArchivist's and the media coordinator's.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -23,6 +23,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
     api(libs.okhttp)
+    // The coordinator's live stream
+    implementation(libs.okhttp.sse)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlinx.coroutines.test)
