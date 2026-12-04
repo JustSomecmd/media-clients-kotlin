@@ -19,6 +19,11 @@ data class CoordinatorPing(
     /** Its optional parts, as [CoordinatorFeature] names. */
     val features: List<String> = emptyList(),
     val device: CoordinatorDevice? = null,
+    /**
+     * Whether the coordinator writes progress itself (v0.4), as a [CoordinatorProgressWrites] name;
+     * given with [CoordinatorFeature.PROGRESS]. Apps go on writing themselves unless it's `on`.
+     */
+    @SerialName("progress_writes") val progressWrites: String? = null,
 )
 
 /** A device token's owner, as the Devices page names it. */
@@ -55,6 +60,23 @@ object CoordinatorFeature {
     const val LINKS = "links"
     /** `/api/push` (v0.3): events pushed to the device's UnifiedPush endpoint */
     const val UNIFIED_PUSH = "unified_push"
+    /**
+     * `/api/progress`, `/api/continue`, the stream's `progress` messages (v0.4) and the
+     * `progress_writes_changed` event (v0.5)
+     */
+    const val PROGRESS = "progress"
+    /** `POST /api/progress/writes` (v0.6): apps report the progress writes they make themselves */
+    const val PROGRESS_COMPARE = "progress_compare"
+}
+
+/** The values of the ping's `progress_writes` (v0.4). */
+object CoordinatorProgressWrites {
+    /** Saves are kept; nothing is written or listed */
+    const val OFF = "off"
+    /** Nothing is written; each write it would make is listed (the default) */
+    const val LOG = "log"
+    /** The coordinator writes progress, so apps stop writing it themselves */
+    const val ON = "on"
 }
 
 /** The event types the library knows. Apps ignore the rest, as the contract asks. */
@@ -75,6 +97,8 @@ object CoordinatorEventType {
     const val JELLYFIN_ITEM_ADDED = "jellyfin_item_added"
     /** Only pushed, by `POST /api/push/test`, with a null id (v0.3) */
     const val PUSH_TEST = "push_test"
+    /** `progress_writes` changed on the coordinator's Settings page (v0.5) */
+    const val PROGRESS_WRITES_CHANGED = "progress_writes_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -112,6 +136,10 @@ data class CoordinatorEvent(
     /** [data] of a `jellyfin_item_added` event; null for other types. */
     val jellyfinItem: CoordinatorJellyfinItem?
         get() = if (type == CoordinatorEventType.JELLYFIN_ITEM_ADDED) readData() else null
+
+    /** [data] of a `progress_writes_changed` event (v0.5); null for other types. */
+    val progressWritesChange: CoordinatorProgressWritesChange?
+        get() = if (type == CoordinatorEventType.PROGRESS_WRITES_CHANGED) readData() else null
 
     private inline fun <reified T> readData(): T? =
         try {
@@ -203,6 +231,12 @@ sealed interface CoordinatorUpdate {
 
     /** An event, in order, once. */
     data class Event(val event: CoordinatorEvent) : CoordinatorUpdate
+
+    /**
+     * A progress save that changed what the coordinator keeps (v0.4), from any device or player.
+     * Not an event: it has no ID and isn't sent again after a reconnection.
+     */
+    data class Progress(val progress: CoordinatorProgress) : CoordinatorUpdate
 
     /**
      * The stream can't be held, such as with 16 streams already open; events now come by asking

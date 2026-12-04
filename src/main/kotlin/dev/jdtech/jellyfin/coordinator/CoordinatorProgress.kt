@@ -1,0 +1,93 @@
+package dev.jdtech.jellyfin.coordinator
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// Contract v0.4 to v0.6: progress and watched, and comparing the apps' own writes.
+
+/**
+ * A place the coordinator keeps: a TubeArchivist video by [youtubeId], or a Jellyfin item by
+ * [jellyfinId]. A Jellyfin item that is TubeArchivist's copy of a video counts as the video, and
+ * has its [youtubeId] too. [position] is null for something never saved.
+ */
+@Serializable
+data class CoordinatorProgress(
+    @SerialName("youtube_id") val youtubeId: String? = null,
+    @SerialName("jellyfin_id") val jellyfinId: String? = null,
+    val position: Double? = null,
+    val duration: Double? = null,
+    val finished: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    /** The device whose token saved it, or `Jellyfin` for a play in Jellyfin's own clients */
+    val device: String? = null,
+    /** The player that saved it, as the app named it */
+    val player: String? = null,
+    /** `app`, or `jellyfin` for a place read from Jellyfin's own clients */
+    val source: String? = null,
+)
+
+/** The answer of `GET /api/progress?since=`: ask again from [nextSince] while [more]. */
+@Serializable
+data class CoordinatorProgressPage(
+    val items: List<CoordinatorProgress> = emptyList(),
+    val more: Boolean = false,
+    @SerialName("next_since") val nextSince: String? = null,
+)
+
+/** The data of a `progress_writes_changed` event (v0.5). */
+@Serializable
+data class CoordinatorProgressWritesChange(val from: String? = null, val to: String? = null)
+
+/** Where an app wrote progress itself, for [CoordinatorProgressWrite.target]. */
+object CoordinatorWriteTarget {
+    const val TUBEARCHIVIST = "tubearchivist"
+    const val JELLYFIN = "jellyfin"
+    /** Only for a place copied to the archiver from elsewhere, not the app's own JRWI saves */
+    const val ARCHIVER = "archiver"
+}
+
+/**
+ * One progress write an app made itself (v0.6), reported for the coordinator's comparison while it
+ * lists [CoordinatorFeature.PROGRESS_COMPARE].
+ */
+@Serializable
+data class CoordinatorProgressWrite(
+    /** A [CoordinatorWriteTarget] name */
+    val target: String,
+    /** The YouTube ID, the Jellyfin item ID, or the archiver's post ID written to */
+    val id: String,
+    /** When it was made, with a UTC offset */
+    val at: String,
+    /** The place written, in seconds; null for a write that only set the watched mark */
+    val position: Double? = null,
+    /** The mark the write set, or null when it left it to the server */
+    val watched: Boolean? = null,
+    val player: String? = null,
+    /** What was playing, when it isn't [id] */
+    val played: String? = null,
+    /** Whether the server took it */
+    val ok: Boolean = true,
+    /** The server's answer when it didn't, up to 300 characters */
+    val error: String? = null,
+)
+
+@Serializable
+internal data class CoordinatorProgressSave(
+    @SerialName("youtube_id") val youtubeId: String? = null,
+    @SerialName("jellyfin_id") val jellyfinId: String? = null,
+    val position: Double,
+    val duration: Double? = null,
+    val player: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+    val finished: Boolean? = null,
+)
+
+@Serializable
+internal data class CoordinatorProgressList(val progress: List<CoordinatorProgress> = emptyList())
+
+@Serializable
+internal data class CoordinatorContinue(val items: List<CoordinatorProgress> = emptyList())
+
+@Serializable internal data class CoordinatorWrites(val writes: List<CoordinatorProgressWrite>)
+
+@Serializable internal data class CoordinatorWritesKept(val kept: Int = 0)

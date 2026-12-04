@@ -41,8 +41,8 @@ interface CoordinatorConfig {
 /**
  * Talks to the media coordinator (JustSomecmd/media-coordinator), which keeps what Tubedroid and
  * Winchivist share apart from JRWI: TubeArchivist's downloads and, in later phases, links between
- * the servers, progress and lists. Contract v0.3: the ping, events, the live stream, links and
- * UnifiedPush.
+ * the servers, progress and lists. Contract v0.6: the ping, events, the live stream, links,
+ * UnifiedPush, and progress with the comparison of the apps' own writes.
  */
 class CoordinatorApi(private val config: CoordinatorConfig) {
     private val client =
@@ -89,21 +89,19 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         if (ping.name != null && ping.name != NAME) {
             throw IOException("That address answers as ${ping.name}, not the media coordinator")
         }
-        featureCache = Triple(base, ping.features.toSet(), System.currentTimeMillis())
+        pingCache = Triple(base, ping, System.currentTimeMillis())
         return ping
     }
 
     /** What the coordinator is and has, and whose the token is. */
     suspend fun getPing(): CoordinatorPing {
         val ping = json.decodeFromString(CoordinatorPing.serializer(), get(url("api/ping")))
-        baseUrl?.let {
-            featureCache = Triple(it, ping.features.toSet(), System.currentTimeMillis())
-        }
+        baseUrl?.let { pingCache = Triple(it, ping, System.currentTimeMillis()) }
         return ping
     }
 
-    // Its address, its features and when they were read
-    @Volatile private var featureCache: Triple<String, Set<String>, Long>? = null
+    // Its address, its last ping and when it was read
+    @Volatile private var pingCache: Triple<String, CoordinatorPing, Long>? = null
 
     /**
      * The coordinator's optional parts, as [CoordinatorFeature] names: read once, and again after
@@ -112,22 +110,54 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
      * one is listed asks again now and then. Empty when it isn't set up or can't be reached, so an
      * app then does as it would without a coordinator.
      */
-    suspend fun features(fresh: Boolean = false): Set<String> {
-        val base = baseUrl ?: return emptySet()
+    suspend fun features(fresh: Boolean = false): Set<String> =
+        cachedPing(fresh)?.features?.toSet() ?: emptySet()
+
+    suspend fun has(feature: String, fresh: Boolean = false): Boolean = feature in features(fresh)
+
+    /**
+     * Whether the coordinator writes progress itself (v0.4): a [CoordinatorProgressWrites] name, or
+     * null when it has no [CoordinatorFeature.PROGRESS] or can't be reached. Read with the ping, as
+     * [features] is, and changed at once when [follow] sees a `progress_writes_changed` event. Apps
+     * go on writing progress themselves unless it's [CoordinatorProgressWrites.ON]; an app should
+     * ask with [fresh] as each player opens.
+     */
+    suspend fun progressWrites(fresh: Boolean = false): String? {
+        val ping = cachedPing(fresh) ?: return null
+        if (CoordinatorFeature.PROGRESS !in ping.features) return null
+        return ping.progressWrites ?: CoordinatorProgressWrites.LOG
+    }
+
+    /**
+     * Whether the coordinator writes progress itself, so the app doesn't (see [progressWrites]).
+     */
+    suspend fun writesProgress(fresh: Boolean = false): Boolean =
+        progressWrites(fresh) == CoordinatorProgressWrites.ON
+
+    private suspend fun cachedPing(fresh: Boolean): CoordinatorPing? {
+        val base = baseUrl ?: return null
         val now = System.currentTimeMillis()
-        featureCache?.let { (url, features, at) ->
-            if (!fresh && url == base && now - at < FEATURES_KEPT_MS) return features
+        pingCache?.let { (url, ping, at) ->
+            if (!fresh && url == base && now - at < FEATURES_KEPT_MS) return ping
         }
         return try {
-            getPing().features.toSet()
+            getPing()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            emptySet()
+            null
         }
     }
 
-    suspend fun has(feature: String, fresh: Boolean = false): Boolean = feature in features(fresh)
+    // A progress_writes_changed event changes the kept ping at once, so no app waits for its
+    // next ping to stop or take up its own writes
+    private fun noteEvent(event: CoordinatorEvent) {
+        val to = event.progressWritesChange?.to ?: return
+        val base = baseUrl ?: return
+        pingCache?.let { (url, ping, at) ->
+            if (url == base) pingCache = Triple(url, ping.copy(progressWrites = to), at)
+        }
+    }
 
     // Events
 
@@ -172,6 +202,18 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                         if (last == null) last = ready.lastId
                         failures = 0
                         emit(CoordinatorUpdate.Ready(ready.lastId, ready.gap))
+                    } else if (message.type == PROGRESS_MESSAGE) {
+                        // Not an event: no ID, and not sent again after a reconnection
+                        val progress =
+                            try {
+                                json.decodeFromString(
+                                    CoordinatorProgress.serializer(),
+                                    message.data,
+                                )
+                            } catch (_: Exception) {
+                                null
+                            }
+                        if (progress != null) emit(CoordinatorUpdate.Progress(progress))
                     } else {
                         val event =
                             try {
@@ -182,6 +224,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                         val seen = last
                         if (event != null && (seen == null || event.id > seen)) {
                             last = event.id
+                            noteEvent(event)
                             emit(CoordinatorUpdate.Event(event))
                         }
                     }
@@ -224,6 +267,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                 val seen = last
                 if (seen == null || event.id > seen) {
                     last = event.id
+                    noteEvent(event)
                     emit(CoordinatorUpdate.Event(event))
                 }
             }
@@ -275,6 +319,131 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         jellyfinIds: List<String> = emptyList(),
         jrwiPosts: List<Long> = emptyList(),
     ): CoordinatorLinks = getLinks(CoordinatorLinksQuery(youtubeIds, jellyfinIds, jrwiPosts))
+
+    // Progress (v0.4)
+
+    /**
+     * Saves a place in a TubeArchivist video ([youtubeId]) or a Jellyfin item ([jellyfinId]), and
+     * gives back what the coordinator keeps after it: an older save ([updatedAt] earlier than
+     * what's kept) changes nothing. [finished] true or false decides the watched mark outright;
+     * null leaves it to the coordinator's rule. Needs [CoordinatorFeature.PROGRESS].
+     */
+    suspend fun saveProgress(
+        youtubeId: String? = null,
+        jellyfinId: String? = null,
+        position: Double,
+        duration: Double? = null,
+        player: String? = null,
+        updatedAt: String? = null,
+        finished: Boolean? = null,
+    ): CoordinatorProgress {
+        require((youtubeId == null) != (jellyfinId == null)) {
+            "Give a YouTube ID or a Jellyfin ID"
+        }
+        val save =
+            CoordinatorProgressSave(
+                youtubeId = youtubeId,
+                jellyfinId = jellyfinId,
+                position = position,
+                duration = duration,
+                player = player?.take(PLAYER_MAX),
+                updatedAt = updatedAt,
+                finished = finished,
+            )
+        return json.decodeFromString(
+            CoordinatorProgress.serializer(),
+            send(
+                "PUT",
+                url("api/progress"),
+                json.encodeToString(CoordinatorProgressSave.serializer(), save),
+            ),
+        )
+    }
+
+    /**
+     * The places kept for these, one per ID asked, YouTube IDs first, in the order asked; a
+     * [CoordinatorProgress.position] of null for one never saved. Asked 100 at a time.
+     */
+    suspend fun getProgress(
+        youtubeIds: List<String> = emptyList(),
+        jellyfinIds: List<String> = emptyList(),
+    ): List<CoordinatorProgress> {
+        val asked = youtubeIds.map { "youtube_id" to it } + jellyfinIds.map { "jellyfin_id" to it }
+        val all = mutableListOf<CoordinatorProgress>()
+        for (part in asked.chunked(PROGRESS_PER_REQUEST)) {
+            val answer =
+                json.decodeFromString(
+                    CoordinatorProgressList.serializer(),
+                    get(
+                        url("api/progress") {
+                            part.groupBy({ it.first }, { it.second }).forEach { (name, ids) ->
+                                // Comma-separated as the contract writes it; the IDs are
+                                // letters, digits, - and _ only, so nothing needs escaping
+                                addEncodedQueryParameter(
+                                    name,
+                                    ids.joinToString(",") { id ->
+                                        id.filter { it.isLetterOrDigit() || it in "-_" }
+                                    },
+                                )
+                            }
+                        }
+                    ),
+                )
+            all += answer.progress
+        }
+        return all
+    }
+
+    /**
+     * Every place saved at or after [since] (with a UTC offset), oldest first, up to [limit] (at
+     * most 500). Ask again from [CoordinatorProgressPage.nextSince] while it says there's more; the
+     * last ones come again, so skip what's held by ID and `updated_at`.
+     */
+    suspend fun getProgressSince(since: String, limit: Int? = null): CoordinatorProgressPage =
+        json.decodeFromString(
+            CoordinatorProgressPage.serializer(),
+            get(
+                url("api/progress") {
+                    addQueryParameter("since", since)
+                    limit?.let { addQueryParameter("limit", it.toString()) }
+                }
+            ),
+        )
+
+    /**
+     * TubeArchivist videos 10 seconds or more in and not finished, last played first (up to 50).
+     */
+    suspend fun getContinue(limit: Int? = null): List<CoordinatorProgress> =
+        json
+            .decodeFromString(
+                CoordinatorContinue.serializer(),
+                get(
+                    url("api/continue") { limit?.let { addQueryParameter("limit", it.toString()) } }
+                ),
+            )
+            .items
+
+    /**
+     * Reports progress writes the app made itself, for the coordinator's comparison (v0.6), 200 a
+     * request. Returns how many it kept (none while `progress_writes` is `off`). Needs
+     * [CoordinatorFeature.PROGRESS_COMPARE].
+     */
+    suspend fun reportWrites(writes: List<CoordinatorProgressWrite>): Int {
+        var kept = 0
+        for (part in writes.chunked(WRITES_PER_REQUEST)) {
+            val answer =
+                send(
+                    "POST",
+                    url("api/progress/writes"),
+                    writesJson.encodeToString(
+                        CoordinatorWrites.serializer(),
+                        CoordinatorWrites(part.map { it.copy(error = it.error?.take(ERROR_MAX)) }),
+                    ),
+                )
+            kept += json.decodeFromString(CoordinatorWritesKept.serializer(), answer).kept
+        }
+        return kept
+    }
 
     // Push (v0.3)
 
@@ -423,6 +592,17 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             )
 
         private const val LINKS_PER_REQUEST = 100
+        private const val PROGRESS_PER_REQUEST = 100
+        private const val WRITES_PER_REQUEST = 200
+        private const val PLAYER_MAX = 64
+        private const val ERROR_MAX = 300
+        private const val PROGRESS_MESSAGE = "progress"
+
+        // The comparison's writes say null outright, for a place or mark not written
+        private val writesJson = Json {
+            encodeDefaults = true
+            explicitNulls = true
+        }
         private val JSON_TYPE = "application/json".toMediaType()
 
         private const val NOT_SET_UP = "The media coordinator is not set up"

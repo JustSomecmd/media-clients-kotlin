@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 (2026-12-04)
+
+- **The coordinator's progress** (contract v0.4 to v0.6, coordinator 0.8.2, feature `PROGRESS`):
+  - `saveProgress(youtubeId or jellyfinId, position, duration, player, updatedAt, finished)`, sent as `PUT /api/progress`, answering with what the coordinator keeps as `CoordinatorProgress` (`youtubeId`, `jellyfinId`, `position`, `duration`, `finished`, `updatedAt`, `device`, `player`, `source`). `finished` null leaves the watched mark to the coordinator's rule.
+  - `getProgress(youtubeIds, jellyfinIds)`, one per ID asked, in order; `getProgressSince(since, limit)` as `CoordinatorProgressPage` (`items`, `more`, `nextSince`); `getContinue(limit)`.
+  - `progressWrites(fresh)` (a `CoordinatorProgressWrites` name: `off`, `log` or `on`, or null without the feature) and `writesProgress(fresh)`. Apps go on writing progress themselves unless it's `on`. Read with the ping and kept as the features are, so ask with `fresh = true` as each player opens.
+  - `follow` now also emits `CoordinatorUpdate.Progress` for the stream's `progress` messages: every save by any device or player, for "another device saved newer". These have no ID and aren't sent again after a reconnection.
+  - The `progress_writes_changed` event (v0.5, `CoordinatorEvent.progressWritesChange` with `from` and `to`) changes what `progressWrites()` answers at once, from the stream or from polling, so an app switches its own writes off or on within seconds.
+- **Comparing the apps' own writes** (v0.6, feature `PROGRESS_COMPARE`): `reportWrites(List<CoordinatorProgressWrite>)` (`target` as a `CoordinatorWriteTarget` name, `id`, `at`, `position`, `watched`, `player`, `played`, `ok`, `error`), sent 200 at a time with nulls written out and `error` cut to 300 characters, answering how many were kept.
+- `CoordinatorPing.progressWrites`.
+
 ## 0.4.0 (2026-12-02)
 
 - **The coordinator's links** (v0.3, feature `LINKS`): `CoordinatorApi.getLinks(youtubeIds, jellyfinIds, jrwiPosts)` or `getLinks(CoordinatorLinksQuery)`, sent as `POST /api/links` and asked 100 at a time, one `CoordinatorLink` per thing asked in the order asked. A link has `asked` (the contract's `for`), `youtubeId`, `tubearchivist`, `jellyfin` (with `jellyfinFromTa` and `jellyfinFromJrwi`), `jrwi` with its posts, `series` and `isEmpty`. `CoordinatorLinks.indexed` says when each server was last read whole; while one is null, keep your own lookup for it.
