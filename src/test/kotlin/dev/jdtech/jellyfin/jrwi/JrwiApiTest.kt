@@ -130,7 +130,9 @@ class JrwiApiTest {
                 .build()
         )
         server.enqueue(
-            MockResponse.Builder().body("""{"links":[{"rolled":297,"episodes":[289,300]}]}""").build()
+            MockResponse.Builder()
+                .body("""{"links":[{"rolled":297,"episodes":[289,300]}]}""")
+                .build()
         )
 
         val after = api().getAfter(298, kind = "audio")

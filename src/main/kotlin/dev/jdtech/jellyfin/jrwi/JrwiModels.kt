@@ -69,9 +69,9 @@ object JrwiFeature {
     /** `job_waiting`, `job_claimed`, `job_released` and `job_timed` events (v0.34) */
     const val JOB_EVENTS = "job_events"
     /**
-     * Just Rolled With It matched to its episodes (v0.36): `rolled` and `covers` on items,
-     * `GET /api/items/{postId}/after`, `GET /api/rolled` and the `rolled_changed` event. Use 0.18.1
-     * or newer.
+     * Just Rolled With It matched to its episodes (v0.36): `rolled` and `covers` on items, `GET
+     * /api/items/{postId}/after`, `GET /api/rolled` and the `rolled_changed` event. Use 0.18.1 or
+     * newer.
      */
     const val ROLLED = "rolled"
 }
@@ -343,7 +343,9 @@ data class JrwiItem(
     val transcript: Boolean = false,
     /** The Just Rolled With It items about this episode, oldest first (v0.36). */
     val rolled: List<Long> = emptyList(),
-    /** On a Just Rolled With It: the item IDs of the episodes it's about, in episode order (v0.36). */
+    /**
+     * On a Just Rolled With It: the item IDs of the episodes it's about, in episode order (v0.36).
+     */
     val covers: List<Long> = emptyList(),
     /**
      * In [JrwiAfter.rolled] only: this episode is the last the Rolled is about, so it's meant to be
