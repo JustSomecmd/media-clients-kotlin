@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 (2026-12-12)
+
+- **Just Rolled With It** (archiver contract v0.36, feature `JrwiFeature.ROLLED`; use archiver 0.18.1 or newer):
+  - `JrwiItem.rolled` (the Rolled items about an episode, oldest first) and `JrwiItem.covers` (the episodes a Rolled is about, in episode order), `[]` when none.
+  - `JrwiApi.getAfter(postId, kind, includeLocked)`: `GET /api/items/{postId}/after` as `JrwiAfter` (`itemId`, `rolled` with `JrwiItem.afterThis`, `next`), with `rolledNow`, the Rolled meant to be watched after this episode.
+  - `JrwiApi.getRolled(show)`: `GET /api/rolled` as `JrwiRolledLinks` (`rolled`, `episodes`), for keeping matches offline.
+  - The `rolled_changed` event (`JrwiEventType.ROLLED_CHANGED`), read with `JrwiEvent.rolledChange` (`itemId`, `covers`, `before`).
+
 ## 0.5.0 (2026-12-04)
 
 - **The coordinator's progress** (contract v0.4 to v0.6, coordinator 0.8.2, feature `PROGRESS`):

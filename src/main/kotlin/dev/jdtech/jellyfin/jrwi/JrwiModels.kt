@@ -68,6 +68,12 @@ object JrwiFeature {
     const val TRANSCRIPT_EVENTS = "transcript_events"
     /** `job_waiting`, `job_claimed`, `job_released` and `job_timed` events (v0.34) */
     const val JOB_EVENTS = "job_events"
+    /**
+     * Just Rolled With It matched to its episodes (v0.36): `rolled` and `covers` on items,
+     * `GET /api/items/{postId}/after`, `GET /api/rolled` and the `rolled_changed` event. Use 0.18.1
+     * or newer.
+     */
+    const val ROLLED = "rolled"
 }
 
 /** The archiver's event types. Apps ignore the rest, as the contract asks. */
@@ -90,6 +96,8 @@ object JrwiEventType {
     const val JOB_RELEASED = "job_released"
     /** An episode was heard (v0.34) */
     const val JOB_TIMED = "job_timed"
+    /** A Just Rolled With It's episodes changed (v0.36), read with [JrwiEvent.rolledChange] */
+    const val ROLLED_CHANGED = "rolled_changed"
 }
 
 /**
@@ -333,6 +341,15 @@ data class JrwiItem(
     @SerialName("handed_over") val handedOver: JrwiHandOver? = null,
     /** The episode has a transcript the archiver reads into lines (v0.23). */
     val transcript: Boolean = false,
+    /** The Just Rolled With It items about this episode, oldest first (v0.36). */
+    val rolled: List<Long> = emptyList(),
+    /** On a Just Rolled With It: the item IDs of the episodes it's about, in episode order (v0.36). */
+    val covers: List<Long> = emptyList(),
+    /**
+     * In [JrwiAfter.rolled] only: this episode is the last the Rolled is about, so it's meant to be
+     * watched now (v0.36).
+     */
+    @SerialName("after_this") val afterThis: Boolean = false,
 ) {
     /** Every tab the item is in within its own show, also from archivers older than v0.12. */
     val ownTabs: List<String>
@@ -537,6 +554,10 @@ data class JrwiEvent(
     /** [data] of a `transcript_changed` event; null for other types. */
     val transcriptChange: JrwiTranscriptChange?
         get() = if (type == JrwiEventType.TRANSCRIPT_CHANGED) readData() else null
+
+    /** [data] of a `rolled_changed` event (v0.36); null for other types. */
+    val rolledChange: JrwiRolledChange?
+        get() = if (type == JrwiEventType.ROLLED_CHANGED) readData() else null
 
     /** [data] of a `job_*` event; null for other types. */
     val job: JrwiJobEvent?
@@ -831,4 +852,35 @@ data class JrwiCommenter(
     val count: Int = 0,
     /** Likes on all their comments. */
     val likes: Int = 0,
+)
+
+/**
+ * What can follow an episode (v0.36, `rolled`), from `GET /api/items/{postId}/after`: its Just
+ * Rolled With It items, with [JrwiItem.afterThis] on the one meant to be watched now, and [next],
+ * the next episode in the show's Episodes, or null after the last or when the item isn't an
+ * episode.
+ */
+@Serializable
+data class JrwiAfter(
+    @SerialName("item_id") val itemId: Long,
+    val rolled: List<JrwiItem> = emptyList(),
+    val next: JrwiItem? = null,
+) {
+    /** The Rolled to offer now, oldest first: those whose last episode is this one. */
+    val rolledNow: List<JrwiItem>
+        get() = rolled.filter { it.afterThis }
+}
+
+/** Every Just Rolled With It match (v0.36), from `GET /api/rolled`, oldest Rolled first. */
+@Serializable data class JrwiRolledLinks(val links: List<JrwiRolledLink> = emptyList())
+
+/** A Just Rolled With It item and the item IDs of the episodes it's about, in episode order. */
+@Serializable data class JrwiRolledLink(val rolled: Long, val episodes: List<Long> = emptyList())
+
+/** A `rolled_changed` event's data (v0.36): the Rolled, its episodes now, and before. */
+@Serializable
+data class JrwiRolledChange(
+    @SerialName("item_id") val itemId: Long,
+    val covers: List<Long> = emptyList(),
+    val before: List<Long> = emptyList(),
 )

@@ -508,6 +508,35 @@ class JrwiApi(private val config: JrwiConfig) {
         )
 
     /**
+     * What can follow an episode (v0.36, `rolled`): its Just Rolled With It items, with
+     * [JrwiItem.afterThis] on the one to offer now, and the next episode. [postId] is any post of
+     * the episode, best the one that was playing; [kind] (`video` or `audio`) makes `next` one the
+     * player can play the same way. Locked and gone Rolled are left out unless [includeLocked].
+     */
+    suspend fun getAfter(
+        postId: Long,
+        kind: String? = null,
+        includeLocked: Boolean = false,
+    ): JrwiAfter =
+        json.decodeFromString(
+            JrwiAfter.serializer(),
+            get("api/items/$postId/after") {
+                kind?.let { addQueryParameter("kind", it) }
+                if (includeLocked) addQueryParameter("include_locked", "true")
+            },
+        )
+
+    /**
+     * Every Just Rolled With It match (v0.36, `rolled`), for keeping them offline: those whose
+     * Rolled or one of its episodes is in [show], or all.
+     */
+    suspend fun getRolled(show: String? = null): JrwiRolledLinks =
+        json.decodeFromString(
+            JrwiRolledLinks.serializer(),
+            get("api/rolled") { show?.let { addQueryParameter("show", it) } },
+        )
+
+    /**
      * Follows the archiver while collected (v0.34, `stream`): its events, each once and in order,
      * picked up again with `Last-Event-ID` whenever the stream ends (every 10 minutes) or drops,
      * and its progress saves and status as they come. Starts after the event [after], or from now

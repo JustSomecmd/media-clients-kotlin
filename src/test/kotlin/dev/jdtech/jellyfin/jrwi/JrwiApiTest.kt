@@ -115,4 +115,35 @@ class JrwiApiTest {
         assertEquals(12L, api().getEvents(after = 11).single().id)
         assertEquals("11", server.takeRequest().url.queryParameter("after"))
     }
+
+    @Test
+    fun whatFollowsAnEpisode() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"item_id":300,"rolled":[
+                    {"id":297,"title":"Rolled","covers":[289,300],"after_this":true,
+                     "progress":{"position":12.0,"finished":true}},
+                    {"id":290,"title":"Older","covers":[300,301],"after_this":false}],
+                    "next":{"id":301,"title":"Next one"},"extra":1}"""
+                )
+                .build()
+        )
+        server.enqueue(
+            MockResponse.Builder().body("""{"links":[{"rolled":297,"episodes":[289,300]}]}""").build()
+        )
+
+        val after = api().getAfter(298, kind = "audio")
+        assertEquals(300L, after.itemId)
+        assertEquals(listOf(297L), after.rolledNow.map { it.id })
+        assertEquals(listOf(289L, 300L), after.rolledNow.single().covers)
+        assertEquals(301L, after.next?.id)
+        val request = server.takeRequest()
+        assertEquals("/api/items/298/after", request.url.encodedPath)
+        assertEquals("audio", request.url.queryParameter("kind"))
+        assertNull(request.url.queryParameter("include_locked"))
+
+        assertEquals(listOf(289L, 300L), api().getRolled("riptide").links.single().episodes)
+        assertEquals("riptide", server.takeRequest().url.queryParameter("show"))
+    }
 }
