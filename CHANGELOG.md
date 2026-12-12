@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 (2026-12-12)
+
+- **A picture for audio players** (archiver contract v0.37, feature `JrwiFeature.AUDIO_IMAGE`): `JrwiAudio.image`, the show's picture for audio players or else the audio post's own, for audio players, lock screens and media notifications in place of the thumbnail; `JrwiShow.audioImage`.
+
 ## 0.6.0 (2026-12-12)
 
 - **Just Rolled With It** (archiver contract v0.36, feature `JrwiFeature.ROLLED`; use archiver 0.18.1 or newer):

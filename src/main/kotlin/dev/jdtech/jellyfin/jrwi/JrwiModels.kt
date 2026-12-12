@@ -74,6 +74,10 @@ object JrwiFeature {
      * newer.
      */
     const val ROLLED = "rolled"
+    /**
+     * A show's picture for audio players (v0.37): `image` on items' `audio`, `audio_image` on shows
+     */
+    const val AUDIO_IMAGE = "audio_image"
 }
 
 /** The archiver's event types. Apps ignore the rest, as the contract asks. */
@@ -210,6 +214,8 @@ data class JrwiShow(
     val banner: String? = null,
     /** The picture to show for the show: its own, or the JRWI logo (v0.12). */
     val image: String? = null,
+    /** The show's picture for audio players (v0.37), when it has one of its own for them. */
+    @SerialName("audio_image") val audioImage: String? = null,
     @SerialName("item_count") val itemCount: Int = 0,
     val latest: String? = null,
     /** Only in a single show: its tabs with something in them, in the site's order. */
@@ -277,6 +283,12 @@ data class JrwiAudio(
     val mime: String? = null,
     val size: Long? = null,
     val duration: Double? = null,
+    /**
+     * The picture for audio players (v0.37, `audio_image`): the show's own picture for them when
+     * the user set one, else the audio post's own picture. For the audio player, the lock screen
+     * and the media notification in place of the item's thumbnail.
+     */
+    val image: String? = null,
 )
 
 /**

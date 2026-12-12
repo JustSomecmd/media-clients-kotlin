@@ -148,4 +148,17 @@ class JrwiApiTest {
         assertEquals(listOf(289L, 300L), api().getRolled("riptide").links.single().episodes)
         assertEquals("riptide", server.takeRequest().url.queryParameter("show"))
     }
+
+    @Test
+    fun audioPicture() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"id":300,"audio":{"post_id":298,"url":"/a.m4a","image":"/media/riptide-audio.jpg"}}"""
+                )
+                .build()
+        )
+
+        assertEquals("/media/riptide-audio.jpg", api().getItem(300).audio?.image)
+    }
 }
