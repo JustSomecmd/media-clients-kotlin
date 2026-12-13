@@ -5,6 +5,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -160,5 +161,39 @@ class JrwiApiTest {
         )
 
         assertEquals("/media/riptide-audio.jpg", api().getItem(300).audio?.image)
+    }
+
+    @Test
+    fun upNext() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"items":[{"show":"riptide","reason":"rolled","item":{"id":297,"title":"Rolled"},
+                    "after":289,"version":"audio","post_id":298,"last_watched":"2026-12-13T10:02:00+00:00"},
+                    {"show":"wonderlust","reason":"next","item":{"id":400,"title":"Locked","locked":true},
+                    "after":399,"version":null,"post_id":400}]}"""
+                )
+                .build()
+        )
+        server.enqueue(MockResponse.Builder().body("""{"show":"riptide","hidden":true}""").build())
+        server.enqueue(MockResponse.Builder().body("""{"show":"riptide","hidden":false}""").build())
+
+        val upNext = api().getUpNext(limit = 20)
+        assertEquals(listOf("riptide", "wonderlust"), upNext.map { it.show })
+        assertTrue(upNext[0].rolled)
+        assertEquals(298L, upNext[0].postId)
+        assertEquals("audio", upNext[0].version)
+        assertNull(upNext[1].version)
+        assertEquals("20", server.takeRequest().url.queryParameter("limit"))
+
+        api().hideUpNext("riptide")
+        val hide = server.takeRequest()
+        assertEquals("POST", hide.method)
+        assertEquals("/api/up-next/hide", hide.url.encodedPath)
+
+        api().unhideUpNext("riptide")
+        val unhide = server.takeRequest()
+        assertEquals("DELETE", unhide.method)
+        assertEquals("riptide", unhide.url.queryParameter("show"))
     }
 }

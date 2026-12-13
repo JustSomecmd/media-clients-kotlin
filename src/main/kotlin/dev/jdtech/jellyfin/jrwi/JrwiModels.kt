@@ -78,6 +78,8 @@ object JrwiFeature {
      * A show's picture for audio players (v0.37): `image` on items' `audio`, `audio_image` on shows
      */
     const val AUDIO_IMAGE = "audio_image"
+    /** `GET /api/up-next` and hiding a show from it (v0.38) */
+    const val UP_NEXT = "up_next"
 }
 
 /** The archiver's event types. Apps ignore the rest, as the contract asks. */
@@ -806,6 +808,40 @@ data class JrwiArchiveEntry(
 @Serializable data class JrwiContinue(val item: JrwiItem, val progress: JrwiProgress)
 
 @Serializable data class JrwiContinueList(val items: List<JrwiContinue> = emptyList())
+
+/**
+ * One show's entry in Up next (v0.38): what follows the last episode finished in its Episodes, its
+ * Just Rolled With It first when one is meant to follow that episode and isn't watched.
+ */
+@Serializable
+data class JrwiUpNext(
+    /** The show's ID. */
+    val show: String,
+    /** `rolled` (the Rolled meant to follow [after]) or `next` (the next episode). */
+    val reason: String = REASON_NEXT,
+    /** The item as in lists, with its progress; locked, with no media, above the user's tier. */
+    val item: JrwiItem,
+    /** The item finished before it. */
+    val after: Long? = null,
+    /**
+     * `video` or `audio`: the version to open, the one played last in the show; null when locked.
+     */
+    val version: String? = null,
+    /** That version's post, which a card opens. */
+    @SerialName("post_id") val postId: Long? = null,
+    /** The newest progress save on the show's episodes, which the list is ordered by. */
+    @SerialName("last_watched") val lastWatched: String? = null,
+) {
+    val rolled: Boolean
+        get() = reason == REASON_ROLLED
+
+    companion object {
+        const val REASON_NEXT = "next"
+        const val REASON_ROLLED = "rolled"
+    }
+}
+
+@Serializable data class JrwiUpNextList(val items: List<JrwiUpNext> = emptyList())
 
 /** One of the site's tags, with how many of the archive's posts carry it. Suggested. */
 @Serializable data class JrwiTagCount(val name: String, val count: Int = 0)

@@ -325,6 +325,28 @@ class JrwiApi(private val config: JrwiConfig) {
             )
             .items
 
+    /**
+     * Up next (v0.38): per show with a finished episode, the next episode or the Rolled meant to
+     * follow it, the show watched most recently first. [limit] up to 50.
+     */
+    suspend fun getUpNext(limit: Int = 12): List<JrwiUpNext> =
+        decode<JrwiUpNextList>(get("api/up-next") { addQueryParameter("limit", limit.toString()) })
+            .items
+
+    /** Takes [show] out of Up next until one of its episodes or Rolled is played again (v0.38). */
+    suspend fun hideUpNext(show: String) {
+        send(
+            "POST",
+            url("api/up-next/hide") {},
+            buildJsonObject { put("show", show) }.toString().toRequestBody(JSON_TYPE),
+        )
+    }
+
+    /** Puts [show], taken out of Up next by hand, back in it (v0.38). */
+    suspend fun unhideUpNext(show: String) {
+        send("DELETE", url("api/up-next/hide") { addQueryParameter("show", show) }, null)
+    }
+
     /** A whole item, by either post ID of its versions. */
     suspend fun getItem(postId: Long): JrwiItem = decode(get("api/items/$postId"))
 
