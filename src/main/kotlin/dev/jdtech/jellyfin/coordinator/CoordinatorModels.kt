@@ -73,6 +73,12 @@ object CoordinatorFeature {
     const val WATCH_LATER = "watch_later"
     /** `GET /api/channels/featured` (v0.7) */
     const val FEATURED_CHANNELS = "featured_channels"
+    /** `GET` and `PATCH /api/settings` and the `settings_changed` event (v0.8) */
+    const val SETTINGS = "settings"
+    /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */
+    const val PLAYLIST_SESSIONS = "playlist_sessions"
+    /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
+    const val SERVER_ADDRESSES = "server_addresses"
 }
 
 /** The values of the ping's `progress_writes` (v0.4). */
@@ -112,6 +118,10 @@ object CoordinatorEventType {
     const val VIDEO_REMOVED = "video_removed"
     /** Watch Later's playlist or one of its counts changed (v0.7) */
     const val WATCH_LATER_CHANGED = "watch_later_changed"
+    /** A device changed shared settings (v0.8) */
+    const val SETTINGS_CHANGED = "settings_changed"
+    /** A note of a playlist being watched changed what the coordinator holds (v0.8) */
+    const val PLAYLIST_SESSION_CHANGED = "playlist_session_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -141,6 +151,14 @@ data class CoordinatorEvent(
     /** [data] of a `watch_later_changed` event (v0.7); null for other types. */
     val watchLater: CoordinatorWatchLater?
         get() = if (type == CoordinatorEventType.WATCH_LATER_CHANGED) readData() else null
+
+    /** [data] of a `settings_changed` event (v0.8); null for other types. */
+    val settingsChange: CoordinatorSettingsChange?
+        get() = if (type == CoordinatorEventType.SETTINGS_CHANGED) readData() else null
+
+    /** [data] of a `playlist_session_changed` event (v0.8); null for other types. */
+    val playlistSessionChange: CoordinatorPlaylistSessionChange?
+        get() = if (type == CoordinatorEventType.PLAYLIST_SESSION_CHANGED) readData() else null
 
     /** [data] of a `ta_blocked` event; null for other types. */
     val taBlocked: CoordinatorTaBlocked?

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 (2026-12-15)
+
+- **The account** (contract v0.8, coordinator 0.10.0, phase 5):
+  - `getSettings()` and `changeSettings(settings, updated, updatedAt)` (`PATCH /api/settings`; JSON null takes a key away) as `CoordinatorSettings` (`settings`, `updated`, `applied`, `kept`). Feature `SETTINGS`.
+  - `SharedSettings`: the keys both apps share and their values (`ACCENT_COLOR`, `SEEK_BACK_MS`, `SEEK_FORWARD_MS`, `AUTOPLAY`, `ACCENT_CONTROLS`, `CHAPTER_MARKERS`, `OFFER_DELETE_DOWNLOADS`, `AUDIO_LANGUAGE`, `SUBTITLE_LANGUAGE`, `SPONSORBLOCK`, `JELLYFIN_SEGMENTS`, and `jrwiShowColorKey(showId)` with `JrwiShowColor`), with helpers to read and write them.
+  - `getPlaylistSessions()` and `savePlaylistSession(session)` (`PUT /api/playlist-sessions/{id}`) with the existing `TaPlaylistSession`. Feature `PLAYLIST_SESSIONS`.
+  - `getServers()` as `CoordinatorServers` (`tubearchivist`, `archiver`, `jellyfin`, each a `url` or null; never a token). Feature `SERVER_ADDRESSES`.
+  - The events `settings_changed` (`CoordinatorEvent.settingsChange`) and `playlist_session_changed` (`CoordinatorEvent.playlistSessionChange`).
+
 ## 0.9.0 (2026-12-15)
 
 - **The coordinator's lists** (contract v0.7, coordinator 0.9.0, phase 4):

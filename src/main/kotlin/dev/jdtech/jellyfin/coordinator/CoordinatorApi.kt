@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.coordinator
 import dev.jdtech.jellyfin.sse.SseMessage
 import dev.jdtech.jellyfin.sse.sseMessages
 import dev.jdtech.jellyfin.sse.sseRetryDelay
+import dev.jdtech.jellyfin.tubearchivist.TaPlaylistSession
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
@@ -13,8 +14,10 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -473,6 +476,64 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                 }
             ),
         )
+
+    /** The account's shared settings (v0.8). Needs [CoordinatorFeature.SETTINGS]. */
+    suspend fun getSettings(): CoordinatorSettings =
+        json.decodeFromString(CoordinatorSettings.serializer(), get(url("api/settings")))
+
+    /**
+     * Sends changed shared settings (v0.8): each key with its value, JSON null to take one away,
+     * and in [updated] when the device made each change (ISO 8601), so an older change sent later
+     * doesn't undo a newer one. Keys without a time count as made at [updatedAt], else now. Answers
+     * with what's held, and which keys were [CoordinatorSettings.applied] or
+     * [CoordinatorSettings.kept]. Needs [CoordinatorFeature.SETTINGS].
+     */
+    suspend fun changeSettings(
+        settings: Map<String, JsonElement>,
+        updated: Map<String, String> = emptyMap(),
+        updatedAt: String? = null,
+    ): CoordinatorSettings {
+        val body = buildJsonObject {
+            put("settings", JsonObject(settings))
+            if (updated.isNotEmpty())
+                put("updated", JsonObject(updated.mapValues { JsonPrimitive(it.value) }))
+            updatedAt?.let { put("updated_at", JsonPrimitive(it)) }
+        }
+        return json.decodeFromString(
+            CoordinatorSettings.serializer(),
+            send("PATCH", url("api/settings"), body.toString()),
+        )
+    }
+
+    /** The playlists being watched (v0.8). Needs [CoordinatorFeature.PLAYLIST_SESSIONS]. */
+    suspend fun getPlaylistSessions(): List<TaPlaylistSession> =
+        json
+            .decodeFromString(
+                CoordinatorPlaylistSessions.serializer(),
+                get(url("api/playlist-sessions")),
+            )
+            .sessions
+
+    /**
+     * Sends one playlist's note (v0.8), kept when it's newer than the coordinator's. Answers with
+     * every note held. Needs [CoordinatorFeature.PLAYLIST_SESSIONS].
+     */
+    suspend fun savePlaylistSession(session: TaPlaylistSession): CoordinatorPlaylistSessions =
+        json.decodeFromString(
+            CoordinatorPlaylistSessions.serializer(),
+            send(
+                "PUT",
+                url("api/playlist-sessions") { addPathSegment(session.playlistId) },
+                writesJson.encodeToString(TaPlaylistSession.serializer(), session),
+            ),
+        )
+
+    /**
+     * Where the apps reach each server (v0.8), for filling in the servers a new device hasn't set
+     * up. Never a token. Needs [CoordinatorFeature.SERVER_ADDRESSES].
+     */
+    suspend fun getServers(): CoordinatorServers =
+        json.decodeFromString(CoordinatorServers.serializer(), get(url("api/servers")))
 
     /**
      * Reports progress writes the app made itself, for the coordinator's comparison (v0.6), 200 a
