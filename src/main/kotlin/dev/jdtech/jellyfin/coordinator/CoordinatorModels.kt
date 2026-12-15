@@ -67,6 +67,12 @@ object CoordinatorFeature {
     const val PROGRESS = "progress"
     /** `POST /api/progress/writes` (v0.6): apps report the progress writes they make themselves */
     const val PROGRESS_COMPARE = "progress_compare"
+    /** `GET /api/removed` and the `video_removed` event (v0.7) */
+    const val REMOVED_LIST = "removed_list"
+    /** `GET /api/watch-later`, `POST /api/watch-later/changed` and `watch_later_changed` (v0.7) */
+    const val WATCH_LATER = "watch_later"
+    /** `GET /api/channels/featured` (v0.7) */
+    const val FEATURED_CHANNELS = "featured_channels"
 }
 
 /** The values of the ping's `progress_writes` (v0.4). */
@@ -99,6 +105,13 @@ object CoordinatorEventType {
     const val PUSH_TEST = "push_test"
     /** `progress_writes` changed on the coordinator's Settings page (v0.5) */
     const val PROGRESS_WRITES_CHANGED = "progress_writes_changed"
+    /**
+     * A video was found removed from YouTube since the last read (v0.7). Its name starts with
+     * `video_` but it isn't a download: read it with [CoordinatorEvent.removed].
+     */
+    const val VIDEO_REMOVED = "video_removed"
+    /** Watch Later's playlist or one of its counts changed (v0.7) */
+    const val WATCH_LATER_CHANGED = "watch_later_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -115,9 +128,19 @@ data class CoordinatorEvent(
      */
     val cut: Boolean = false,
 ) {
-    /** [data] of a `video_*` event; null for other types. */
+    /** [data] of a `video_found`, `video_downloaded` or `video_failed` event; null for others. */
     val video: CoordinatorVideoEvent?
-        get() = if (type.startsWith("video_")) readData() else null
+        get() =
+            if (type.startsWith("video_") && type != CoordinatorEventType.VIDEO_REMOVED) readData()
+            else null
+
+    /** [data] of a `video_removed` event (v0.7); null for other types. */
+    val removed: CoordinatorRemovedVideo?
+        get() = if (type == CoordinatorEventType.VIDEO_REMOVED) readData() else null
+
+    /** [data] of a `watch_later_changed` event (v0.7); null for other types. */
+    val watchLater: CoordinatorWatchLater?
+        get() = if (type == CoordinatorEventType.WATCH_LATER_CHANGED) readData() else null
 
     /** [data] of a `ta_blocked` event; null for other types. */
     val taBlocked: CoordinatorTaBlocked?

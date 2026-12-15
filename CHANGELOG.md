@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 (2026-12-15)
+
+- **The coordinator's lists** (contract v0.7, coordinator 0.9.0, phase 4):
+  - `getRemoved(page, size)`: `GET /api/removed` as `CoordinatorRemoved` (`videos` as `TaVideo`, `total`, `page`, `pageSize`, `more`, `indexed`), the videos TubeArchivist marks removed from YouTube, newest published first. Feature `REMOVED_LIST`.
+  - `getWatchLater()` and `watchLaterChanged()` (`POST /api/watch-later/changed`, after an app adds to Watch Later, takes a video out or makes the playlist) as `CoordinatorWatchLater` (`playlistId`, `name`, `total`, `unwatched`, `checked`). Feature `WATCH_LATER`.
+  - `getFeaturedChannels(count, videos, seed)` as `CoordinatorFeatured` (`channels`, each a `TaChannel` with its newest `TaVideo`s, and `seed`). Feature `FEATURED_CHANNELS`.
+  - The events `video_removed` (read with `CoordinatorEvent.removed`) and `watch_later_changed` (`CoordinatorEvent.watchLater`). `CoordinatorEvent.video` no longer reads `video_removed`, which isn't a download.
+  - The error code `CoordinatorApi.TA_ERROR`.
+
+## 0.8.0 (2026-12-13)
+
+- **Up next** (archiver contract v0.38): `JrwiApi.getUpNext`, `hideUpNext` and `unhideUpNext`, feature `JrwiFeature.UP_NEXT`.
+
 ## 0.7.0 (2026-12-12)
 
 - **A picture for audio players** (archiver contract v0.37, feature `JrwiFeature.AUDIO_IMAGE`): `JrwiAudio.image`, the show's picture for audio players or else the audio post's own, for audio players, lock screens and media notifications in place of the thumbnail; `JrwiShow.audioImage`.

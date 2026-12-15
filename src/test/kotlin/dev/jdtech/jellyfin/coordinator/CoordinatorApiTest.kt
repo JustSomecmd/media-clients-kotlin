@@ -287,4 +287,92 @@ class CoordinatorApiTest {
 
         assertNull(api.readPushMessage("not json".toByteArray()))
     }
+
+    @Test
+    fun removedVideosAreRead() = runBlocking {
+        server.enqueue(
+            json(
+                """{"videos":[{"youtube_id":"gone1","title":"Gone","active":false,
+                "published":"2026-12-01T10:00:00+00:00","channel":{"channel_id":"UC1","channel_name":"Ch"},
+                "player":{"watched":true,"position":0}}],
+                "total":41,"page":2,"page_size":25,"more":false,"indexed":"2026-12-15T14:02:11+00:00"}"""
+            )
+        )
+
+        val page = api.getRemoved(page = 2, size = 25)
+
+        val request = server.takeRequest()
+        assertEquals("/api/removed", request.url.encodedPath)
+        assertEquals("2", request.url.queryParameter("page"))
+        assertEquals("25", request.url.queryParameter("size"))
+        assertEquals("gone1", page.videos[0].youtubeId)
+        assertEquals(41, page.total)
+        assertEquals(false, page.more)
+        assertEquals("2026-12-15T14:02:11+00:00", page.indexed)
+    }
+
+    @Test
+    fun watchLaterIsReadAndCountedAgain() = runBlocking {
+        server.enqueue(
+            json(
+                """{"playlist_id":"PLwl","name":"Watch Later","total":12,"unwatched":3,
+                "checked":"2026-12-15T14:03:00+00:00"}"""
+            )
+        )
+        server.enqueue(
+            json("""{"playlist_id":"PLwl","name":"Watch Later","total":13,"unwatched":4}""")
+        )
+
+        val first = api.getWatchLater()
+        val second = api.watchLaterChanged()
+
+        assertEquals("/api/watch-later", server.takeRequest().url.encodedPath)
+        val post = server.takeRequest()
+        assertEquals("POST", post.method)
+        assertEquals("/api/watch-later/changed", post.url.encodedPath)
+        assertEquals("PLwl", first.playlistId)
+        assertEquals(3, first.unwatched)
+        assertEquals(4, second.unwatched)
+        assertNull(second.checked)
+    }
+
+    @Test
+    fun featuredChannelsAreAskedWithASeed() = runBlocking {
+        server.enqueue(
+            json(
+                """{"channels":[{"channel":{"channel_id":"UC1","channel_name":"Ch"},
+                "videos":[{"youtube_id":"v1","title":"V"}]}],"seed":"2026-12-15"}"""
+            )
+        )
+
+        val featured = api.getFeaturedChannels(count = 6, videos = 10, seed = "2026-12-15")
+
+        val request = server.takeRequest()
+        assertEquals("/api/channels/featured", request.url.encodedPath)
+        assertEquals("6", request.url.queryParameter("count"))
+        assertEquals("2026-12-15", request.url.queryParameter("seed"))
+        assertEquals("UC1", featured.channels[0].channel.id)
+        assertEquals("v1", featured.channels[0].videos[0].youtubeId)
+    }
+
+    @Test
+    fun listEventsAreRead() {
+        val removed =
+            api.readPushMessage(
+                """{"id":9,"type":"video_removed","at":"x",
+                "data":{"youtube_id":"gone1","title":"Gone","channel_id":"UC1","channel":"Ch"}}"""
+                    .toByteArray()
+            ) as CoordinatorPushMessage.Event
+        assertEquals("gone1", removed.event.removed?.youtubeId)
+        // Not a download, though its name starts with video_
+        assertNull(removed.event.video)
+
+        val watchLater =
+            api.readPushMessage(
+                """{"id":10,"type":"watch_later_changed","at":"x",
+                "data":{"playlist_id":"PLwl","name":"Watch Later","total":5,"unwatched":2}}"""
+                    .toByteArray()
+            ) as CoordinatorPushMessage.Event
+        assertEquals(2, watchLater.event.watchLater?.unwatched)
+    }
 }

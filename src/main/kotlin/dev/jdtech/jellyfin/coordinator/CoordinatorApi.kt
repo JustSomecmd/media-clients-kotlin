@@ -424,6 +424,57 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             .items
 
     /**
+     * A page of the videos TubeArchivist marks removed from YouTube, newest published first ([size]
+     * up to 100). Needs [CoordinatorFeature.REMOVED_LIST]; while [CoordinatorRemoved.indexed] is
+     * null the list hasn't been read whole yet.
+     */
+    suspend fun getRemoved(page: Int = 1, size: Int? = null): CoordinatorRemoved =
+        json.decodeFromString(
+            CoordinatorRemoved.serializer(),
+            get(
+                url("api/removed") {
+                    addQueryParameter("page", page.toString())
+                    size?.let { addQueryParameter("size", it.toString()) }
+                }
+            ),
+        )
+
+    /** Watch Later's playlist and counts. Needs [CoordinatorFeature.WATCH_LATER]. */
+    suspend fun getWatchLater(): CoordinatorWatchLater =
+        json.decodeFromString(CoordinatorWatchLater.serializer(), get(url("api/watch-later")))
+
+    /**
+     * Tells the coordinator the app added a video to Watch Later, took one out or made the
+     * playlist, so it counts again now. Returns the new counts.
+     */
+    suspend fun watchLaterChanged(): CoordinatorWatchLater =
+        json.decodeFromString(
+            CoordinatorWatchLater.serializer(),
+            send("POST", url("api/watch-later/changed"), "{}"),
+        )
+
+    /**
+     * Up to [count] channels picked at random (at most 20), each with its newest [videos] (at most
+     * 25). The same [seed] picks the same channels, such as the date for one pick a day. Needs
+     * [CoordinatorFeature.FEATURED_CHANNELS].
+     */
+    suspend fun getFeaturedChannels(
+        count: Int? = null,
+        videos: Int? = null,
+        seed: String? = null,
+    ): CoordinatorFeatured =
+        json.decodeFromString(
+            CoordinatorFeatured.serializer(),
+            get(
+                url("api/channels/featured") {
+                    count?.let { addQueryParameter("count", it.toString()) }
+                    videos?.let { addQueryParameter("videos", it.toString()) }
+                    seed?.let { addQueryParameter("seed", it) }
+                }
+            ),
+        )
+
+    /**
      * Reports progress writes the app made itself, for the coordinator's comparison (v0.6), 200 a
      * request. Returns how many it kept (none while `progress_writes` is `off`). Needs
      * [CoordinatorFeature.PROGRESS_COMPARE].
@@ -581,6 +632,8 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         const val NOT_FOUND = "not_found"
         /** `POST /api/push/test` couldn't reach the push server (v0.3) */
         const val PUSH_FAILED = "push_failed"
+        /** TubeArchivist couldn't be read for a list (v0.7) */
+        const val TA_ERROR = "ta_error"
 
         /** What the coordinator pushes when no types are given (contract v0.3) */
         val DEFAULT_PUSH_TYPES =
