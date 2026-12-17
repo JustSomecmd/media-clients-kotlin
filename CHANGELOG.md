@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 (2026-12-17)
+
+- **Downloads across devices** (contract v0.9, coordinator 0.11.0, phase 6):
+  - `putHoldings(holdings)` and `getHoldings()` (`PUT`/`GET /api/holdings`) with `CoordinatorHoldings` (`jrwi` as `CoordinatorJrwiHolding` with `itemId`, `postId` and `kind`; `youtubeIds`; `jellyfinIds`; `updated`). Feature `HOLDINGS`.
+  - `getHeldElsewhere(youtubeIds, jellyfinIds, jrwiItems)` (`POST /api/holdings/others`): one `CoordinatorHeldElsewhere` per thing asked, in order, with `target` and the other `devices` holding it (`device`, `kinds`, `updated`).
+  - The events `held_video_handed_over` (`CoordinatorEvent.heldHandOver`: `itemId`, `postId`, `youtubeId`, `title`, `archiverEvent`) and `held_transcript_changed` (`CoordinatorEvent.heldTranscripts`: `itemIds` and `items` with `why` and `aligned`), made only for the devices holding a copy.
+
 ## 0.10.0 (2026-12-15)
 
 - **The account** (contract v0.8, coordinator 0.10.0, phase 5):

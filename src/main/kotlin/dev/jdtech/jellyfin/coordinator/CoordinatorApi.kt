@@ -536,6 +536,52 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         json.decodeFromString(CoordinatorServers.serializer(), get(url("api/servers")))
 
     /**
+     * Sends everything this device has downloaded, its whole list, replacing the last (v0.9): at
+     * start and a few seconds after a download is added or deleted. Answers the list as kept, with
+     * its time. Needs [CoordinatorFeature.HOLDINGS].
+     */
+    suspend fun putHoldings(holdings: CoordinatorHoldings): CoordinatorHoldings =
+        json.decodeFromString(
+            CoordinatorHoldings.serializer(),
+            send(
+                "PUT",
+                url("api/holdings"),
+                writesJson.encodeToString(
+                    CoordinatorHoldings.serializer(),
+                    holdings.copy(updated = null),
+                ),
+            ),
+        )
+
+    /** The list this device last sent (v0.9), for checking. */
+    suspend fun getHoldings(): CoordinatorHoldings =
+        json.decodeFromString(CoordinatorHoldings.serializer(), get(url("api/holdings")))
+
+    /**
+     * The other devices holding each thing asked (v0.9), one answer per thing in order: the YouTube
+     * IDs, then the Jellyfin IDs, then the JRWI items, up to 200 in all. Needs
+     * [CoordinatorFeature.HOLDINGS].
+     */
+    suspend fun getHeldElsewhere(
+        youtubeIds: List<String> = emptyList(),
+        jellyfinIds: List<String> = emptyList(),
+        jrwiItems: List<Long> = emptyList(),
+    ): List<CoordinatorHeldElsewhere> {
+        if (youtubeIds.isEmpty() && jellyfinIds.isEmpty() && jrwiItems.isEmpty()) return emptyList()
+        val body =
+            writesJson.encodeToString(
+                CoordinatorOthersRequest.serializer(),
+                CoordinatorOthersRequest(youtubeIds, jellyfinIds, jrwiItems),
+            )
+        return json
+            .decodeFromString(
+                CoordinatorHeldElsewhereList.serializer(),
+                send("POST", url("api/holdings/others"), body),
+            )
+            .holdings
+    }
+
+    /**
      * Reports progress writes the app made itself, for the coordinator's comparison (v0.6), 200 a
      * request. Returns how many it kept (none while `progress_writes` is `off`). Needs
      * [CoordinatorFeature.PROGRESS_COMPARE].

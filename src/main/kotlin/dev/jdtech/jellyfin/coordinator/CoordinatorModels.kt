@@ -79,6 +79,8 @@ object CoordinatorFeature {
     const val PLAYLIST_SESSIONS = "playlist_sessions"
     /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
     const val SERVER_ADDRESSES = "server_addresses"
+    /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */
+    const val HOLDINGS = "holdings"
 }
 
 /** The values of the ping's `progress_writes` (v0.4). */
@@ -122,6 +124,10 @@ object CoordinatorEventType {
     const val SETTINGS_CHANGED = "settings_changed"
     /** A note of a playlist being watched changed what the coordinator holds (v0.8) */
     const val PLAYLIST_SESSION_CHANGED = "playlist_session_changed"
+    /** An archived video this device holds was handed over to TubeArchivist's copy (v0.9) */
+    const val HELD_VIDEO_HANDED_OVER = "held_video_handed_over"
+    /** Transcripts of episodes this device holds changed (v0.9) */
+    const val HELD_TRANSCRIPT_CHANGED = "held_transcript_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -155,6 +161,14 @@ data class CoordinatorEvent(
     /** [data] of a `settings_changed` event (v0.8); null for other types. */
     val settingsChange: CoordinatorSettingsChange?
         get() = if (type == CoordinatorEventType.SETTINGS_CHANGED) readData() else null
+
+    /** [data] of a `held_video_handed_over` event (v0.9); null for other types. */
+    val heldHandOver: CoordinatorHeldHandOver?
+        get() = if (type == CoordinatorEventType.HELD_VIDEO_HANDED_OVER) readData() else null
+
+    /** [data] of a `held_transcript_changed` event (v0.9); null for other types. */
+    val heldTranscripts: CoordinatorHeldTranscripts?
+        get() = if (type == CoordinatorEventType.HELD_TRANSCRIPT_CHANGED) readData() else null
 
     /** [data] of a `playlist_session_changed` event (v0.8); null for other types. */
     val playlistSessionChange: CoordinatorPlaylistSessionChange?
