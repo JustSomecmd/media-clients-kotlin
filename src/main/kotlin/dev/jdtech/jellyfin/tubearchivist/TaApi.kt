@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.tubearchivist
 
+import dev.jdtech.jellyfin.net.offlineGate
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
@@ -36,11 +37,19 @@ class TaApiException(val code: Int, message: String) : IOException(message)
 interface TaConfig {
     val url: String?
     val token: String?
+
+    /**
+     * False in the app's offline mode: then every request fails with
+     * [dev.jdtech.jellyfin.net.OfflineModeException] before it's sent.
+     */
+    val online: Boolean
+        get() = true
 }
 
 class TaApi(private val config: TaConfig) {
     private val client =
         OkHttpClient.Builder()
+            .addInterceptor(offlineGate { config.online })
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
@@ -58,6 +67,10 @@ class TaApi(private val config: TaConfig) {
 
     val token: String?
         get() = config.token?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** False in offline mode, when no request is sent. */
+    val isOnline: Boolean
+        get() = config.online
 
     val isConfigured: Boolean
         get() = baseUrl != null && token != null
