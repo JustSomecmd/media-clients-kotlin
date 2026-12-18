@@ -457,6 +457,25 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         )
 
     /**
+     * Every channel TubeArchivist has with what its downloaded videos come to (`GET
+     * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos` or `duration`) and [order]
+     * (`desc` or `asc`). [CoordinatorFeature.CHANNEL_SIZES].
+     */
+    suspend fun getChannelSizes(
+        sort: String? = null,
+        order: String? = null,
+    ): CoordinatorChannelSizes =
+        json.decodeFromString(
+            CoordinatorChannelSizes.serializer(),
+            get(
+                url("api/channels/sizes") {
+                    sort?.let { addQueryParameter("sort", it) }
+                    order?.let { addQueryParameter("order", it) }
+                }
+            ),
+        )
+
+    /**
      * Up to [count] channels picked at random (at most 20), each with its newest [videos] (at most
      * 25). The same [seed] picks the same channels, such as the date for one pick a day. Needs
      * [CoordinatorFeature.FEATURED_CHANNELS].

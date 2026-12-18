@@ -50,6 +50,41 @@ data class CoordinatorFeatured(
     val seed: String? = null,
 )
 
+/**
+ * What one channel's downloaded videos come to on TubeArchivist (contract v0.10): [mediaSize] in
+ * bytes, [videos] and [duration] in seconds, 0 for a channel with nothing downloaded, and
+ * TubeArchivist's own [channel] object, or null for a channel only its videos name.
+ */
+@Serializable
+data class CoordinatorChannelSize(
+    @SerialName("channel_id") val channelId: String,
+    val name: String? = null,
+    @SerialName("media_size") val mediaSize: Long = 0,
+    val videos: Int = 0,
+    val duration: Double = 0.0,
+    val channel: TaChannel? = null,
+)
+
+/** All the channels' downloaded sizes summed. */
+@Serializable
+data class CoordinatorChannelSizesTotal(
+    @SerialName("media_size") val mediaSize: Long = 0,
+    val videos: Int = 0,
+    val duration: Double = 0.0,
+)
+
+/**
+ * Every channel TubeArchivist has with its downloaded size, in the order asked for, and when the
+ * coordinator last read them whole ([indexed], null before its first read, when an app should look
+ * for itself).
+ */
+@Serializable
+data class CoordinatorChannelSizes(
+    val channels: List<CoordinatorChannelSize> = emptyList(),
+    val total: CoordinatorChannelSizesTotal = CoordinatorChannelSizesTotal(),
+    val indexed: String? = null,
+)
+
 /** What a `video_removed` event says: a video found removed from YouTube since the last read. */
 @Serializable
 data class CoordinatorRemovedVideo(

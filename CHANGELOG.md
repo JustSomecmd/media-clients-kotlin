@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.0 (2026-12-18)
+
+- **Every channel's downloaded size** (contract v0.10, coordinator 0.13.0): `getChannelSizes(sort, order)` (`GET /api/channels/sizes`) as `CoordinatorChannelSizes` (`channels`, each a `CoordinatorChannelSize` with `channelId`, `name`, `mediaSize` in bytes, `videos`, `duration` and TubeArchivist's `channel` or null; `total`; `indexed`). Feature `CHANNEL_SIZES`.
+
 ## 0.11.0 (2026-12-17)
 
 - **Downloads across devices** (contract v0.9, coordinator 0.11.0, phase 6):
