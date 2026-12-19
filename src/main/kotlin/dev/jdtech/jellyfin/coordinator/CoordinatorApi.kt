@@ -471,8 +471,9 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
 
     /**
      * Every channel TubeArchivist has with what its downloaded videos come to (`GET
-     * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos` or `duration`) and [order]
-     * (`desc` or `asc`). [CoordinatorFeature.CHANNEL_SIZES].
+     * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos`, `duration` or, since
+     * coordinator 0.14.0, `subscribers`) and [order] (`desc` or `asc`).
+     * [CoordinatorFeature.CHANNEL_SIZES].
      */
     suspend fun getChannelSizes(
         sort: String? = null,

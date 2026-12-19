@@ -62,6 +62,11 @@ data class CoordinatorChannelSize(
     @SerialName("media_size") val mediaSize: Long = 0,
     val videos: Int = 0,
     val duration: Double = 0.0,
+    /**
+     * The channel's YouTube subscribers as TubeArchivist read them (coordinator 0.14.0), or null
+     * when not known.
+     */
+    val subscribers: Long? = null,
     val channel: TaChannel? = null,
 )
 

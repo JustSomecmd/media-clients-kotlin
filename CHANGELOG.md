@@ -3,6 +3,7 @@
 ## 0.14.0 (2026-12-19)
 
 - **The site's look** (archiver contract v0.39, feature `site_look`): `JrwiApi.getSite()` (`GET /api/site`) as `JrwiSite` (`logo`, `backgroundOn`, and `background` as `JrwiSiteBackground` with `url`, `width`, `height`, `repeat`, `position`, `size` and `source`).
+- **Channels by subscribers** (coordinator 0.14.0): `CoordinatorChannelSize` gains `subscribers` (TubeArchivist's `channel_subs`, or null), and `getChannelSizes` takes `sort = "subscribers"`.
 
 ## 0.13.0 (2026-12-18)
 
