@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.0 (2026-12-19)
+
+- **The site's look** (archiver contract v0.39, feature `site_look`): `JrwiApi.getSite()` (`GET /api/site`) as `JrwiSite` (`logo`, `backgroundOn`, and `background` as `JrwiSiteBackground` with `url`, `width`, `height`, `repeat`, `position`, `size` and `source`).
+
 ## 0.13.0 (2026-12-18)
 
 - **Offline mode**: `TaConfig`, `JrwiConfig` and `CoordinatorConfig` gain `online` (true unless overridden). While it's false, every request of `TaApi`, `JrwiApi` and `CoordinatorApi`, the live streams included, fails before it's sent with `OfflineModeException`, an `IOException`, so no server is asked whichever part of an app calls. Each API has `isOnline`.

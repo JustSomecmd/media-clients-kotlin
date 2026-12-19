@@ -346,6 +346,12 @@ class JrwiApi(private val config: JrwiConfig) {
         decode<JrwiUpNextList>(get("api/up-next") { addQueryParameter("limit", limit.toString()) })
             .items
 
+    /**
+     * The site's look (v0.39, feature `site_look`): its logo and the picture it lays under its
+     * pages, with how it places it, for dressing an app's JRWI pages the same way.
+     */
+    suspend fun getSite(): JrwiSite = decode(get("api/site"))
+
     /** Takes [show] out of Up next until one of its episodes or Rolled is played again (v0.38). */
     suspend fun hideUpNext(show: String) {
         send(

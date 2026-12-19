@@ -196,4 +196,33 @@ class JrwiApiTest {
         assertEquals("DELETE", unhide.method)
         assertEquals("riptide", unhide.url.queryParameter("show"))
     }
+
+    @Test
+    fun site() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"logo":"/files/site/assets/logo.webp","background":{"url":"/files/site/assets/bg.png",
+                    "width":1024,"height":1024,"repeat":"repeat","position":"top center","size":"contain",
+                    "source":"https://example.test/bg-2.png"},"background_on":true}"""
+                )
+                .build()
+        )
+        server.enqueue(
+            MockResponse.Builder()
+                .body("""{"logo":null,"background":null,"background_on":false}""")
+                .build()
+        )
+
+        val site = api().getSite()
+        assertEquals("/api/site", server.takeRequest().url.encodedPath)
+        assertEquals("/files/site/assets/logo.webp", site.logo)
+        assertEquals(1024, site.background?.width)
+        assertEquals("contain", site.background?.size)
+        assertTrue(site.backgroundOn)
+
+        val none = api().getSite()
+        assertNull(none.background)
+        assertNull(none.logo)
+    }
 }

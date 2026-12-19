@@ -843,6 +843,36 @@ data class JrwiUpNext(
 
 @Serializable data class JrwiUpNextList(val items: List<JrwiUpNext> = emptyList())
 
+/** The site's look (v0.39): what an app needs to dress its JRWI pages as the site does. */
+@Serializable
+data class JrwiSite(
+    /** The site's logo, or null before the archiver's first check. */
+    val logo: String? = null,
+    /** The picture the site lays under its pages, or null when none is saved. */
+    val background: JrwiSiteBackground? = null,
+    /** Whether the archiver's web app shows [background]; an app can follow it. */
+    @SerialName("background_on") val backgroundOn: Boolean = false,
+)
+
+/**
+ * The picture under the site's pages (JRWI's dice pattern), laid over the page colour `#111320`.
+ * [url] doesn't change while the picture doesn't, so it can be kept. [repeat], [position] and
+ * [size] are how the site places it, as CSS writes them (on JRWI's: `repeat`, `top center`,
+ * `contain`).
+ */
+@Serializable
+data class JrwiSiteBackground(
+    val url: String,
+    /** The picture's own width and height in pixels, or null when they couldn't be read. */
+    val width: Int? = null,
+    val height: Int? = null,
+    val repeat: String = "repeat",
+    val position: String = "top center",
+    val size: String = "auto",
+    /** Where the site has it. */
+    val source: String? = null,
+)
+
 /** One of the site's tags, with how many of the archive's posts carry it. Suggested. */
 @Serializable data class JrwiTagCount(val name: String, val count: Int = 0)
 
