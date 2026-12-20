@@ -75,6 +75,8 @@ object CoordinatorFeature {
     const val FEATURED_CHANNELS = "featured_channels"
     /** `GET /api/channels/sizes` (v0.10) */
     const val CHANNEL_SIZES = "channel_sizes"
+    /** `GET /api/history` (v0.11) */
+    const val HISTORY = "history"
     /** `GET` and `PATCH /api/settings` and the `settings_changed` event (v0.8) */
     const val SETTINGS = "settings"
     /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */

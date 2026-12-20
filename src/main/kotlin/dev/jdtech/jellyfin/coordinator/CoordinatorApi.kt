@@ -470,6 +470,16 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         )
 
     /**
+     * What was watched on [date] (`YYYY-MM-DD`, the coordinator's own day; null for today), in the
+     * order first played, with the days kept (v0.11). Needs [CoordinatorFeature.HISTORY].
+     */
+    suspend fun getHistory(date: String? = null): CoordinatorHistory =
+        json.decodeFromString(
+            CoordinatorHistory.serializer(),
+            get(url("api/history") { date?.let { addQueryParameter("date", it) } }),
+        )
+
+    /**
      * Every channel TubeArchivist has with what its downloaded videos come to (`GET
      * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos`, `duration` or, since
      * coordinator 0.14.0, `subscribers`) and [order] (`desc` or `asc`).

@@ -91,3 +91,33 @@ internal data class CoordinatorContinue(val items: List<CoordinatorProgress> = e
 @Serializable internal data class CoordinatorWrites(val writes: List<CoordinatorProgressWrite>)
 
 @Serializable internal data class CoordinatorWritesKept(val kept: Int = 0)
+
+// Contract v0.11: what was watched each day.
+
+/**
+ * What was watched on [date] (the coordinator's own day, `YYYY-MM-DD`), in the order each thing was
+ * first played that day, and the [days] kept (30), newest first.
+ */
+@Serializable
+data class CoordinatorHistory(
+    val date: String,
+    val items: List<CoordinatorHistoryItem> = emptyList(),
+    val days: List<String> = emptyList(),
+)
+
+/**
+ * One thing played on a day, however often: a TubeArchivist video ([kind] `youtube`, by
+ * [youtubeId]), Jellyfin's own movie or episode (`jellyfin`, by [jellyfinId]) or the archiver's
+ * item (`jrwi`, by [jrwiItem]; a JRWI episode's YouTube upload counts as its episode). [device] is
+ * the first play's.
+ */
+@Serializable
+data class CoordinatorHistoryItem(
+    val kind: String,
+    @SerialName("youtube_id") val youtubeId: String? = null,
+    @SerialName("jellyfin_id") val jellyfinId: String? = null,
+    @SerialName("jrwi_item") val jrwiItem: Long? = null,
+    @SerialName("first_played") val firstPlayed: String,
+    @SerialName("last_played") val lastPlayed: String? = null,
+    val device: String? = null,
+)

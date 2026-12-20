@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0 (2026-12-20)
+
+- **What was watched each day** (coordinator contract v0.11, feature `history`): `CoordinatorApi.getHistory(date)` (`GET /api/history`) as `CoordinatorHistory` (`date`, `items`, `days`), each `CoordinatorHistoryItem` with `kind`, `youtubeId`, `jellyfinId` or `jrwiItem`, `firstPlayed`, `lastPlayed` and `device`.
+
 ## 0.14.0 (2026-12-19)
 
 - **The site's look** (archiver contract v0.39, feature `site_look`): `JrwiApi.getSite()` (`GET /api/site`) as `JrwiSite` (`logo`, `backgroundOn`, and `background` as `JrwiSiteBackground` with `url`, `width`, `height`, `repeat`, `position`, `size` and `source`).
