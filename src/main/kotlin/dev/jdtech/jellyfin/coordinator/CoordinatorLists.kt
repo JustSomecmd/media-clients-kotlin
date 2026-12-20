@@ -67,6 +67,17 @@ data class CoordinatorChannelSize(
      * when not known.
      */
     val subscribers: Long? = null,
+    /**
+     * True when [subscribers] is the last count above 0 the coordinator read, kept while
+     * TubeArchivist says 0 (coordinator 0.18.0), as of [subscribersAsOf].
+     */
+    @SerialName("subscribers_kept") val subscribersKept: Boolean = false,
+    @SerialName("subscribers_as_of") val subscribersAsOf: String? = null,
+    /**
+     * When the channel's newest video was downloaded, in seconds since 1970, or null with nothing
+     * downloaded (v0.14).
+     */
+    @SerialName("newest_download") val newestDownload: Long? = null,
     val channel: TaChannel? = null,
 )
 

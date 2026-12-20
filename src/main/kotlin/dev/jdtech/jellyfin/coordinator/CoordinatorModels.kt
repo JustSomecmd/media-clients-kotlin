@@ -81,6 +81,8 @@ object CoordinatorFeature {
     const val SEEN_VIDEOS = "seen_videos"
     /** `POST /api/seen/unseen` (v0.13): videos count as unseen again */
     const val SEEN_UNMARK = "seen_unmark"
+    /** `video=1` on `GET /api/continue` and `GET /api/history` (v0.14) */
+    const val VIDEO_OBJECTS = "video_objects"
     /** `GET` and `PATCH /api/settings` and the `settings_changed` event (v0.8) */
     const val SETTINGS = "settings"
     /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */

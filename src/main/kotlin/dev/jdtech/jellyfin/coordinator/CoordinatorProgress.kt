@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.coordinator
 
+import dev.jdtech.jellyfin.tubearchivist.TaVideo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -24,6 +25,12 @@ data class CoordinatorProgress(
     val player: String? = null,
     /** `app`, or `jellyfin` for a place read from Jellyfin's own clients */
     val source: String? = null,
+    /**
+     * TubeArchivist's own video, with the coordinator's place and mark laid over its `player`, on
+     * Continue watching asked with `video = true` (v0.14); null otherwise, or when TubeArchivist
+     * couldn't be asked.
+     */
+    val video: TaVideo? = null,
 )
 
 /** The answer of `GET /api/progress?since=`: ask again from [nextSince] while [more]. */
@@ -120,4 +127,9 @@ data class CoordinatorHistoryItem(
     @SerialName("first_played") val firstPlayed: String,
     @SerialName("last_played") val lastPlayed: String? = null,
     val device: String? = null,
+    /**
+     * TubeArchivist's own video for a `youtube` entry, asked with `video = true` (v0.14); null
+     * otherwise, or when TubeArchivist doesn't have it or couldn't be asked.
+     */
+    val video: TaVideo? = null,
 )

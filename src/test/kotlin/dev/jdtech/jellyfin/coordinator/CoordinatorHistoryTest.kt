@@ -58,4 +58,43 @@ class CoordinatorHistoryTest {
         assertNull(history.items[2].lastPlayed)
         assertEquals(listOf("2026-12-20", "2026-12-19"), history.days)
     }
+
+    @Test
+    fun historyWithVideos() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"date":"2026-12-20","items":[
+                    {"kind":"youtube","youtube_id":"abc","first_played":"2026-12-20T09:12:30+00:00",
+                     "video":{"youtube_id":"abc","title":"A video","channel":{"channel_id":"UCa","channel_name":"Channel"}}},
+                    {"kind":"youtube","youtube_id":"gone","first_played":"2026-12-20T10:00:00+00:00"}],
+                    "days":["2026-12-20"]}"""
+                )
+                .build()
+        )
+
+        val history = api.getHistory(video = true)
+        assertEquals("1", server.takeRequest().url.queryParameter("video"))
+        assertEquals("A video", history.items[0].video?.title)
+        assertNull(history.items[1].video)
+    }
+
+    @Test
+    fun channelNewestDownload() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"channels":[{"channel_id":"UCa","media_size":10,"videos":1,"duration":60,
+                    "subscribers":5,"subscribers_kept":true,"subscribers_as_of":"2026-12-19T00:00:00+00:00",
+                    "newest_download":1766300000,"channel":null}],
+                    "total":{"media_size":10,"videos":1,"duration":60},"indexed":null}"""
+                )
+                .build()
+        )
+
+        val sizes = api.getChannelSizes(sort = "newest")
+        assertEquals("newest", server.takeRequest().url.queryParameter("sort"))
+        assertEquals(1766300000L, sizes.channels.single().newestDownload)
+        assertEquals(true, sizes.channels.single().subscribersKept)
+    }
 }

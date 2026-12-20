@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0 (2026-12-20)
+
+- **TubeArchivist's videos from the coordinator** (contract v0.14, feature `video_objects`): `getContinue(limit, video = true)` and `getHistory(date, video = true)` ask with `video=1`, and `CoordinatorProgress.video` and `CoordinatorHistoryItem.video` carry TubeArchivist's own `TaVideo` (null without it).
+- **Each channel's newest download** (v0.14): `CoordinatorChannelSize.newestDownload` (seconds since 1970), and `sort = "newest"` is passed as it is. Also `subscribersKept` and `subscribersAsOf` (coordinator 0.18.0): a last count above 0 kept while TubeArchivist says 0.
+
 ## 0.17.0 (2026-12-20)
 
 - **Unseen again** (coordinator contract v0.13, feature `seen_unmark`): `CoordinatorApi.markUnseen(youtubeIds)` (`POST /api/seen/unseen`, in parts of 500), giving how many were seen before (`CoordinatorUnseenMarked.changed`).

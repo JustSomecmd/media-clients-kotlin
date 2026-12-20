@@ -430,12 +430,16 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     /**
      * TubeArchivist videos 10 seconds or more in and not finished, last played first (up to 50).
      */
-    suspend fun getContinue(limit: Int? = null): List<CoordinatorProgress> =
+    suspend fun getContinue(limit: Int? = null, video: Boolean = false): List<CoordinatorProgress> =
         json
             .decodeFromString(
                 CoordinatorContinue.serializer(),
                 get(
-                    url("api/continue") { limit?.let { addQueryParameter("limit", it.toString()) } }
+                    url("api/continue") {
+                        limit?.let { addQueryParameter("limit", it.toString()) }
+                        // TubeArchivist's video on each (v0.14, CoordinatorFeature.VIDEO_OBJECTS)
+                        if (video) addQueryParameter("video", "1")
+                    }
                 ),
             )
             .items
@@ -474,10 +478,16 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
      * What was watched on [date] (`YYYY-MM-DD`, the coordinator's own day; null for today), in the
      * order first played, with the days kept (v0.11). Needs [CoordinatorFeature.HISTORY].
      */
-    suspend fun getHistory(date: String? = null): CoordinatorHistory =
+    suspend fun getHistory(date: String? = null, video: Boolean = false): CoordinatorHistory =
         json.decodeFromString(
             CoordinatorHistory.serializer(),
-            get(url("api/history") { date?.let { addQueryParameter("date", it) } }),
+            get(
+                url("api/history") {
+                    date?.let { addQueryParameter("date", it) }
+                    // TubeArchivist's video on its videos (v0.14, CoordinatorFeature.VIDEO_OBJECTS)
+                    if (video) addQueryParameter("video", "1")
+                }
+            ),
         )
 
     /**
