@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 (2026-12-20)
+
+- **Seen videos across devices** (coordinator contract v0.12, feature `seen_videos`): `CoordinatorApi.markSeen(youtubeIds)` (`POST /api/seen`, giving how many weren't seen yet), `getSeenChannels()` (`GET /api/seen/channels`) as `CoordinatorSeenChannels` (`since`, `indexed`, `unseen`, and `channels`, each a `CoordinatorSeenChannel` with `channelId` and `unseen`), and `getSeen(youtubeIds)` (`GET /api/seen`) as `CoordinatorSeenVideos` (`seen`, `unseen`). Both video calls go in parts of 500. The `seen_changed` event is read with `CoordinatorEvent.seenChange` as `CoordinatorSeenChange` (`youtubeIds`, `device`, `channels`).
+
 ## 0.15.0 (2026-12-20)
 
 - **What was watched each day** (coordinator contract v0.11, feature `history`): `CoordinatorApi.getHistory(date)` (`GET /api/history`) as `CoordinatorHistory` (`date`, `items`, `days`), each `CoordinatorHistoryItem` with `kind`, `youtubeId`, `jellyfinId` or `jrwiItem`, `firstPlayed`, `lastPlayed` and `device`.

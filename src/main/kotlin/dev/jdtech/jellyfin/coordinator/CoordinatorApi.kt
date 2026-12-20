@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -480,6 +481,50 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         )
 
     /**
+     * Tells the coordinator these videos' pages were opened (`POST /api/seen`, v0.12), up to 500 at
+     * once, sent in parts beyond that. Safe to send twice. Returns how many weren't seen yet. Needs
+     * [CoordinatorFeature.SEEN_VIDEOS].
+     */
+    suspend fun markSeen(youtubeIds: Collection<String>): Int {
+        var new = 0
+        for (part in youtubeIds.distinct().chunked(SEEN_AT_ONCE)) {
+            val body = buildJsonObject {
+                put("youtube_ids", JsonArray(part.map { JsonPrimitive(it) }))
+            }
+            new +=
+                json
+                    .decodeFromString(
+                        CoordinatorSeenMarked.serializer(),
+                        send("POST", url("api/seen"), body.toString()),
+                    )
+                    .new
+        }
+        return new
+    }
+
+    /** Every channel's unseen count, in one request (v0.12). */
+    suspend fun getSeenChannels(): CoordinatorSeenChannels =
+        json.decodeFromString(CoordinatorSeenChannels.serializer(), get(url("api/seen/channels")))
+
+    /** Which of [youtubeIds] are seen (v0.12), up to 500 at once, asked in parts beyond that. */
+    suspend fun getSeen(youtubeIds: Collection<String>): CoordinatorSeenVideos {
+        val seen = mutableListOf<String>()
+        val unseen = mutableListOf<String>()
+        for (part in youtubeIds.distinct().chunked(SEEN_AT_ONCE)) {
+            val answer =
+                json.decodeFromString(
+                    CoordinatorSeenVideos.serializer(),
+                    get(
+                        url("api/seen") { addQueryParameter("youtube_ids", part.joinToString(",")) }
+                    ),
+                )
+            seen += answer.seen
+            unseen += answer.unseen
+        }
+        return CoordinatorSeenVideos(seen, unseen)
+    }
+
+    /**
      * Every channel TubeArchivist has with what its downloaded videos come to (`GET
      * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos`, `duration` or, since
      * coordinator 0.14.0, `subscribers`) and [order] (`desc` or `asc`).
@@ -797,6 +842,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         private const val LINKS_PER_REQUEST = 100
         private const val PROGRESS_PER_REQUEST = 100
         private const val WRITES_PER_REQUEST = 200
+        private const val SEEN_AT_ONCE = 500
         private const val PLAYER_MAX = 64
         private const val ERROR_MAX = 300
         private const val PROGRESS_MESSAGE = "progress"

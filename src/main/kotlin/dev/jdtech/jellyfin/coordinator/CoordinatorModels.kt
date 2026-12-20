@@ -77,6 +77,8 @@ object CoordinatorFeature {
     const val CHANNEL_SIZES = "channel_sizes"
     /** `GET /api/history` (v0.11) */
     const val HISTORY = "history"
+    /** `POST` and `GET /api/seen`, `GET /api/seen/channels` and the `seen_changed` event (v0.12) */
+    const val SEEN_VIDEOS = "seen_videos"
     /** `GET` and `PATCH /api/settings` and the `settings_changed` event (v0.8) */
     const val SETTINGS = "settings"
     /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */
@@ -132,6 +134,8 @@ object CoordinatorEventType {
     const val HELD_VIDEO_HANDED_OVER = "held_video_handed_over"
     /** Transcripts of episodes this device holds changed (v0.9) */
     const val HELD_TRANSCRIPT_CHANGED = "held_transcript_changed"
+    /** Videos were seen, or a read of TubeArchivist changed channels' unseen counts (v0.12) */
+    const val SEEN_CHANGED = "seen_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -173,6 +177,10 @@ data class CoordinatorEvent(
     /** [data] of a `held_transcript_changed` event (v0.9); null for other types. */
     val heldTranscripts: CoordinatorHeldTranscripts?
         get() = if (type == CoordinatorEventType.HELD_TRANSCRIPT_CHANGED) readData() else null
+
+    /** [data] of a `seen_changed` event (v0.12); null for other types. */
+    val seenChange: CoordinatorSeenChange?
+        get() = if (type == CoordinatorEventType.SEEN_CHANGED) readData() else null
 
     /** [data] of a `playlist_session_changed` event (v0.8); null for other types. */
     val playlistSessionChange: CoordinatorPlaylistSessionChange?
