@@ -502,6 +502,29 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         return new
     }
 
+    /**
+     * Makes these videos count as unseen again until a device opens their page anew (`POST
+     * /api/seen/unseen`, v0.13), up to 500 at once, sent in parts beyond that. Videos TubeArchivist
+     * doesn't have are ignored. Returns how many were seen before. Needs
+     * [CoordinatorFeature.SEEN_UNMARK].
+     */
+    suspend fun markUnseen(youtubeIds: Collection<String>): Int {
+        var changed = 0
+        for (part in youtubeIds.distinct().chunked(SEEN_AT_ONCE)) {
+            val body = buildJsonObject {
+                put("youtube_ids", JsonArray(part.map { JsonPrimitive(it) }))
+            }
+            changed +=
+                json
+                    .decodeFromString(
+                        CoordinatorUnseenMarked.serializer(),
+                        send("POST", url("api/seen/unseen"), body.toString()),
+                    )
+                    .changed
+        }
+        return changed
+    }
+
     /** Every channel's unseen count, in one request (v0.12). */
     suspend fun getSeenChannels(): CoordinatorSeenChannels =
         json.decodeFromString(CoordinatorSeenChannels.serializer(), get(url("api/seen/channels")))

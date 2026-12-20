@@ -42,6 +42,16 @@ class CoordinatorSeenTest {
     }
 
     @Test
+    fun markUnseen() = runBlocking {
+        server.enqueue(MockResponse.Builder().body("""{"changed":2}""").build())
+        assertEquals(2, api.markUnseen(listOf("a", "b")))
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/seen/unseen", request.url.encodedPath)
+        assertEquals("""{"youtube_ids":["a","b"]}""", request.body?.utf8())
+    }
+
+    @Test
     fun channels() = runBlocking {
         server.enqueue(
             MockResponse.Builder()

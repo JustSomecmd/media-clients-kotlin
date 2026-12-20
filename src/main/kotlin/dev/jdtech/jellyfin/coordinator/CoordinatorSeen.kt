@@ -26,6 +26,9 @@ data class CoordinatorSeenChannel(
 /** `POST /api/seen`'s answer: how many of the videos weren't seen yet. */
 @Serializable data class CoordinatorSeenMarked(val new: Int = 0)
 
+/** `POST /api/seen/unseen`'s answer: how many of the videos were seen before. */
+@Serializable data class CoordinatorUnseenMarked(val changed: Int = 0)
+
 /** `GET /api/seen?youtube_ids=`: which of the videos asked about are seen. */
 @Serializable
 data class CoordinatorSeenVideos(

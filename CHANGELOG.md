@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 (2026-12-20)
+
+- **Unseen again** (coordinator contract v0.13, feature `seen_unmark`): `CoordinatorApi.markUnseen(youtubeIds)` (`POST /api/seen/unseen`, in parts of 500), giving how many were seen before (`CoordinatorUnseenMarked.changed`).
+
 ## 0.16.0 (2026-12-20)
 
 - **Seen videos across devices** (coordinator contract v0.12, feature `seen_videos`): `CoordinatorApi.markSeen(youtubeIds)` (`POST /api/seen`, giving how many weren't seen yet), `getSeenChannels()` (`GET /api/seen/channels`) as `CoordinatorSeenChannels` (`since`, `indexed`, `unseen`, and `channels`, each a `CoordinatorSeenChannel` with `channelId` and `unseen`), and `getSeen(youtubeIds)` (`GET /api/seen`) as `CoordinatorSeenVideos` (`seen`, `unseen`). Both video calls go in parts of 500. The `seen_changed` event is read with `CoordinatorEvent.seenChange` as `CoordinatorSeenChange` (`youtubeIds`, `device`, `channels`).

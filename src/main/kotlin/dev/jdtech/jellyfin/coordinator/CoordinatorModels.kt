@@ -79,6 +79,8 @@ object CoordinatorFeature {
     const val HISTORY = "history"
     /** `POST` and `GET /api/seen`, `GET /api/seen/channels` and the `seen_changed` event (v0.12) */
     const val SEEN_VIDEOS = "seen_videos"
+    /** `POST /api/seen/unseen` (v0.13): videos count as unseen again */
+    const val SEEN_UNMARK = "seen_unmark"
     /** `GET` and `PATCH /api/settings` and the `settings_changed` event (v0.8) */
     const val SETTINGS = "settings"
     /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */
