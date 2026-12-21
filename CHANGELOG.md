@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.0 (2026-12-22)
+
+- **The coordinator's own watched rule for TubeArchivist videos** (contract v0.15, feature `watched_rule`): `CoordinatorWatchedRule` (`leftSeconds`, `shortPercent`, `source`, `updated`, `device`, and `isWatched(positionMs, durationMs)` by the same rule as the coordinator). `CoordinatorPing.watchedRule`; `CoordinatorApi.watchedRule(fresh)` from the kept ping, null without the feature; `getWatchedRule()` (`GET /api/watched-rule`) and `setWatchedRule(leftSeconds, shortPercent)` (`PUT`, either or both), whose answer goes into the kept ping. The `watched_rule_changed` event is read with `CoordinatorEvent.watchedRuleChange` and changes the kept ping at once while `follow` runs.
+
 ## 0.18.0 (2026-12-20)
 
 - **TubeArchivist's videos from the coordinator** (contract v0.14, feature `video_objects`): `getContinue(limit, video = true)` and `getHistory(date, video = true)` ask with `video=1`, and `CoordinatorProgress.video` and `CoordinatorHistoryItem.video` carry TubeArchivist's own `TaVideo` (null without it).

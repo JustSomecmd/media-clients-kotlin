@@ -151,6 +151,50 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     suspend fun writesProgress(fresh: Boolean = false): Boolean =
         progressWrites(fresh) == CoordinatorProgressWrites.ON
 
+    /**
+     * The coordinator's rule for when TubeArchivist videos count as watched (v0.15), from the ping
+     * as [features] is read, and changed at once when [follow] sees a `watched_rule_changed` event.
+     * Null when it has no [CoordinatorFeature.WATCHED_RULE] or can't be reached.
+     */
+    suspend fun watchedRule(fresh: Boolean = false): CoordinatorWatchedRule? {
+        val ping = cachedPing(fresh) ?: return null
+        if (CoordinatorFeature.WATCHED_RULE !in ping.features) return null
+        return ping.watchedRule ?: CoordinatorWatchedRule()
+    }
+
+    /** The coordinator's watched rule with who changed it last and when (`GET`, v0.15). */
+    suspend fun getWatchedRule(): CoordinatorWatchedRule =
+        json.decodeFromString(CoordinatorWatchedRule.serializer(), get(url("api/watched-rule")))
+
+    /**
+     * Changes the coordinator's watched rule (`PUT /api/watched-rule`, v0.15): either number or
+     * both, one left null keeping its value. [leftSeconds] 0 to 3600, [shortPercent] 0 to 50. It
+     * applies to saves from then on. Returns the rule as saved, which also goes in the kept ping.
+     */
+    suspend fun setWatchedRule(
+        leftSeconds: Double? = null,
+        shortPercent: Double? = null,
+    ): CoordinatorWatchedRule {
+        val body = buildJsonObject {
+            leftSeconds?.let { put("left_seconds", JsonPrimitive(it)) }
+            shortPercent?.let { put("short_percent", JsonPrimitive(it)) }
+        }
+        val rule =
+            json.decodeFromString(
+                CoordinatorWatchedRule.serializer(),
+                send("PUT", url("api/watched-rule"), body.toString()),
+            )
+        keepRule(rule)
+        return rule
+    }
+
+    private fun keepRule(rule: CoordinatorWatchedRule) {
+        val base = baseUrl ?: return
+        pingCache?.let { (url, ping, at) ->
+            if (url == base) pingCache = Triple(url, ping.copy(watchedRule = rule), at)
+        }
+    }
+
     private suspend fun cachedPing(fresh: Boolean): CoordinatorPing? {
         val base = baseUrl ?: return null
         val now = System.currentTimeMillis()
@@ -166,9 +210,10 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         }
     }
 
-    // A progress_writes_changed event changes the kept ping at once, so no app waits for its
-    // next ping to stop or take up its own writes
+    // A progress_writes_changed or watched_rule_changed event changes the kept ping at once, so
+    // no app waits for its next ping to stop or take up its own writes, or for the new rule
     private fun noteEvent(event: CoordinatorEvent) {
+        event.watchedRuleChange?.let { keepRule(it) }
         val to = event.progressWritesChange?.to ?: return
         val base = baseUrl ?: return
         pingCache?.let { (url, ping, at) ->

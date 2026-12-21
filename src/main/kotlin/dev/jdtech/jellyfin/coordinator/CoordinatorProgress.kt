@@ -41,6 +41,43 @@ data class CoordinatorProgressPage(
     @SerialName("next_since") val nextSince: String? = null,
 )
 
+/**
+ * When a TubeArchivist video counts as watched (v0.15): with at most [leftSeconds] left, or the
+ * last [shortPercent] of a video where that's shorter; within a second of the end when either is 0.
+ * Read from the answers of `GET` and `PUT /api/watched-rule`, from the ping (the two numbers alone)
+ * and from the event `watched_rule_changed` (with [device]).
+ */
+@Serializable
+data class CoordinatorWatchedRule(
+    @SerialName("left_seconds") val leftSeconds: Double = DEFAULT_LEFT_SECONDS,
+    @SerialName("short_percent") val shortPercent: Double = DEFAULT_SHORT_PERCENT,
+    /** `saved`, or `default` before the coordinator has a rule of its own */
+    val source: String? = null,
+    /** When it was last changed */
+    val updated: String? = null,
+    /** Who last changed it: a device's name, or `the archive` for the first copy */
+    val device: String? = null,
+) {
+    /** Whether [positionMs] of a [durationMs] long video counts as watched by this rule. */
+    fun isWatched(positionMs: Long, durationMs: Long): Boolean {
+        if (durationMs <= 0) return false
+        val lengthSeconds = durationMs / 1000.0
+        val window =
+            if (leftSeconds <= 0 || shortPercent <= 0) 1.0
+            else minOf(leftSeconds, shortPercent / 100 * lengthSeconds)
+        return (durationMs - positionMs) / 1000.0 <= window
+    }
+
+    companion object {
+        /** The coordinator's rule before it has one of its own, as the archive's default */
+        const val DEFAULT_LEFT_SECONDS = 120.0
+        const val DEFAULT_SHORT_PERCENT = 5.0
+        /** What `PUT /api/watched-rule` takes */
+        const val MAX_LEFT_SECONDS = 3600.0
+        const val MAX_SHORT_PERCENT = 50.0
+    }
+}
+
 /** The data of a `progress_writes_changed` event (v0.5). */
 @Serializable
 data class CoordinatorProgressWritesChange(val from: String? = null, val to: String? = null)

@@ -24,6 +24,11 @@ data class CoordinatorPing(
      * given with [CoordinatorFeature.PROGRESS]. Apps go on writing themselves unless it's `on`.
      */
     @SerialName("progress_writes") val progressWrites: String? = null,
+    /**
+     * When a TubeArchivist video counts as watched (v0.15), given with
+     * [CoordinatorFeature.WATCHED_RULE]; null from older coordinators.
+     */
+    @SerialName("watched_rule") val watchedRule: CoordinatorWatchedRule? = null,
 )
 
 /** A device token's owner, as the Devices page names it. */
@@ -91,6 +96,11 @@ object CoordinatorFeature {
     const val SERVER_ADDRESSES = "server_addresses"
     /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */
     const val HOLDINGS = "holdings"
+    /**
+     * `GET` and `PUT /api/watched-rule`, `watched_rule` in the ping and the `watched_rule_changed`
+     * event (v0.15): the coordinator's own rule for when TubeArchivist videos count as watched
+     */
+    const val WATCHED_RULE = "watched_rule"
 }
 
 /** The values of the ping's `progress_writes` (v0.4). */
@@ -140,6 +150,8 @@ object CoordinatorEventType {
     const val HELD_TRANSCRIPT_CHANGED = "held_transcript_changed"
     /** Videos were seen, or a read of TubeArchivist changed channels' unseen counts (v0.12) */
     const val SEEN_CHANGED = "seen_changed"
+    /** The rule for when TubeArchivist videos count as watched was changed (v0.15) */
+    const val WATCHED_RULE_CHANGED = "watched_rule_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -211,6 +223,10 @@ data class CoordinatorEvent(
     /** [data] of a `progress_writes_changed` event (v0.5); null for other types. */
     val progressWritesChange: CoordinatorProgressWritesChange?
         get() = if (type == CoordinatorEventType.PROGRESS_WRITES_CHANGED) readData() else null
+
+    /** [data] of a `watched_rule_changed` event (v0.15); null for other types. */
+    val watchedRuleChange: CoordinatorWatchedRule?
+        get() = if (type == CoordinatorEventType.WATCHED_RULE_CHANGED) readData() else null
 
     private inline fun <reified T> readData(): T? =
         try {
