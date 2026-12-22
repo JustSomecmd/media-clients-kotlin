@@ -165,4 +165,38 @@ class CoordinatorAccountTest {
         assertEquals(true, session.playlistSessionChange?.session?.done)
         assertEquals("Jellyfin", session.playlistSessionChange?.device)
     }
+
+    @Test
+    fun sessionVideosAreRead() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .addHeader("Content-Type", "application/json")
+                .body(
+                    """{"sessions":[
+                    {"playlistId":"PL1","playlistName":"One","videoId":"a","updatedAt":3,"done":false,
+                     "video":{"youtube_id":"b","title":"Bee"},"number":2,"count":5,
+                     "playlist":{"name":"One","channel_name":"Chan"}},
+                    {"playlistId":"PL2","playlistName":"Two","videoId":"c","updatedAt":2,"done":false,
+                     "video":null,"number":null,"count":null,"playlist":null},
+                    {"playlistId":"PL3","playlistName":"Three","videoId":"d","updatedAt":1,"done":true}
+                    ]}"""
+                )
+                .build()
+        )
+
+        val sessions = api.getPlaylistSessionVideos()
+
+        val request = server.takeRequest()
+        assertEquals("/api/playlist-sessions", request.url.encodedPath)
+        assertEquals("1", request.url.queryParameter("video"))
+        assertEquals(3, sessions.size)
+        assertEquals("b", sessions[0].video?.youtubeId)
+        assertEquals(2, sessions[0].number)
+        assertEquals(5, sessions[0].count)
+        assertEquals("Chan", sessions[0].playlist?.channelName)
+        assertTrue(sessions[0].resolved)
+        assertTrue(sessions[1].gone)
+        assertEquals(false, sessions[2].resolved)
+        assertEquals("d", sessions[2].session.videoId)
+    }
 }

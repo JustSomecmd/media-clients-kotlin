@@ -5,6 +5,7 @@ import dev.jdtech.jellyfin.sse.SseMessage
 import dev.jdtech.jellyfin.sse.sseMessages
 import dev.jdtech.jellyfin.sse.sseRetryDelay
 import dev.jdtech.jellyfin.tubearchivist.TaPlaylistSession
+import dev.jdtech.jellyfin.tubearchivist.TaVideo
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
@@ -17,9 +18,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -719,6 +722,48 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                 get(url("api/playlist-sessions")),
             )
             .sessions
+
+    /**
+     * The playlists being watched, each with the video to carry on with, its number and the
+     * playlist's name (v0.18, `video=1`). Needs [CoordinatorFeature.PLAYLIST_SESSION_VIDEOS].
+     */
+    suspend fun getPlaylistSessionVideos(): List<CoordinatorSessionVideo> {
+        val body =
+            json.parseToJsonElement(
+                get(url("api/playlist-sessions") { addQueryParameter("video", "1") })
+            ) as? JsonObject ?: return emptyList()
+        val sessions = body["sessions"] as? JsonArray ?: return emptyList()
+        return sessions.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val session =
+                runCatching { json.decodeFromJsonElement(TaPlaylistSession.serializer(), item) }
+                    .getOrNull() ?: return@mapNotNull null
+            // A session the coordinator left as it was carries none of the four
+            val resolved = "playlist" in item || "video" in item
+            fun field(name: String) = item[name]?.takeIf { it !is JsonNull }
+            CoordinatorSessionVideo(
+                session = session,
+                resolved = resolved,
+                video =
+                    field("video")?.let {
+                        runCatching { json.decodeFromJsonElement(TaVideo.serializer(), it) }
+                            .getOrNull()
+                    },
+                number = (field("number") as? JsonPrimitive)?.intOrNull,
+                count = (field("count") as? JsonPrimitive)?.intOrNull,
+                playlist =
+                    field("playlist")?.let {
+                        runCatching {
+                            json.decodeFromJsonElement(
+                                CoordinatorSessionPlaylist.serializer(),
+                                it,
+                            )
+                        }
+                            .getOrNull()
+                    },
+            )
+        }
+    }
 
     /**
      * Sends one playlist's note (v0.8), kept when it's newer than the coordinator's. Answers with

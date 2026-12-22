@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0 (2026-12-22)
+
+- **Each playlist's video to carry on with** (coordinator contract v0.18, feature `playlist_session_videos`): `CoordinatorApi.getPlaylistSessionVideos()` (`GET /api/playlist-sessions?video=1`) as `CoordinatorSessionVideo` (`session`, `resolved`, `video` as TubeArchivist's `TaVideo`, `number`, `count`, `playlist` as `CoordinatorSessionPlaylist` with `name` and `channelName`, and `gone` for a playlist TubeArchivist no longer has). An unresolved session (finished, or TubeArchivist not reached) is for the app to look up itself.
+- **Thumbnails in the link table** (v0.18): `CoordinatorTaLink.thumbUrl`, TubeArchivist's own path to the video's thumbnail.
+
 ## 0.22.0 (2026-12-22)
 
 - **Autoplay for JRWI on its own** (a shared setting, contract v0.8): `SharedSettings.AUTOPLAY_JRWI` (`autoplay_jrwi`, true or false), in `SharedSettings.KEYS`. `AUTOPLAY` stays for TubeArchivist's videos and Jellyfin's own; while the coordinator holds no `autoplay_jrwi`, an app takes `autoplay` for JRWI too.

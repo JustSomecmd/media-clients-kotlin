@@ -195,7 +195,7 @@ class CoordinatorApiTest {
         server.enqueue(
             json(
                 """{"links":[{"for":{"youtube_id":"JRWI136ytAA"},"youtube_id":"JRWI136ytAA",
-                "tubearchivist":{"youtube_id":"JRWI136ytAA","channel_id":"UC1"},
+                "tubearchivist":{"youtube_id":"JRWI136ytAA","channel_id":"UC1","thumb_url":"/cache/videos/J/JRWI136ytAA.jpg"},
                 "jellyfin":[{"id":"8f2c","type":"Episode","name":"Ep","series_id":"s1","source":"tubearchivist","youtube_id":"JRWI136ytAA","jrwi_post":null},
                 {"id":"a1b9","type":"Episode","source":"jrwi","youtube_id":null,"jrwi_post":300}],
                 "jrwi":{"item_id":300,"show":"riptide","title":"T","posts":[{"post_id":298,"version":"audio","youtube_id":null,"archived":false,"handed_over":false},
@@ -216,6 +216,7 @@ class CoordinatorApiTest {
         assertTrue("\"jrwi_posts\":[5]" in body, body)
         val link = answer.links[0]
         assertEquals("UC1", link.tubearchivist?.channelId)
+        assertEquals("/cache/videos/J/JRWI136ytAA.jpg", link.tubearchivist?.thumbUrl)
         assertEquals("8f2c", link.jellyfinFromTa?.id)
         assertEquals(300L, link.jellyfinFromJrwi?.jrwiPost)
         assertEquals(2, link.jrwi?.posts?.size)

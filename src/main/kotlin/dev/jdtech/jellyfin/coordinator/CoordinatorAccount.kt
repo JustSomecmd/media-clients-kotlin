@@ -1,6 +1,8 @@
 package dev.jdtech.jellyfin.coordinator
 
 import dev.jdtech.jellyfin.tubearchivist.TaPlaylistSession
+import dev.jdtech.jellyfin.tubearchivist.TaVideo
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -42,6 +44,36 @@ data class CoordinatorSettingsChange(
 data class CoordinatorPlaylistSessions(
     val sessions: List<TaPlaylistSession> = emptyList(),
     val kept: Boolean = false,
+)
+
+/**
+ * A playlist being watched with what to carry on with, as `video=1` gives it (v0.18). When
+ * [resolved] is false the coordinator left the session as it was (finished, or TubeArchivist
+ * couldn't be asked just then), so an app looks itself. Resolved with a null [playlist], the
+ * playlist is gone from TubeArchivist; with a null [video] but a [playlist], nothing is left to
+ * watch in it.
+ */
+data class CoordinatorSessionVideo(
+    val session: TaPlaylistSession,
+    val resolved: Boolean,
+    /** TubeArchivist's video to carry on with, with the coordinator's place laid over it */
+    val video: TaVideo? = null,
+    /** Its place among the playlist's downloaded entries, from 1 */
+    val number: Int? = null,
+    /** How many downloaded entries the playlist has */
+    val count: Int? = null,
+    val playlist: CoordinatorSessionPlaylist? = null,
+) {
+    /** The playlist is gone from TubeArchivist. */
+    val gone: Boolean
+        get() = resolved && playlist == null
+}
+
+/** A session's playlist as TubeArchivist names it. */
+@Serializable
+data class CoordinatorSessionPlaylist(
+    val name: String? = null,
+    @SerialName("channel_name") val channelName: String? = null,
 )
 
 /** What a `playlist_session_changed` event says. */

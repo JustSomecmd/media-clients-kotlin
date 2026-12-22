@@ -87,6 +87,11 @@ data class CoordinatorLinkFor(
 data class CoordinatorTaLink(
     @SerialName("youtube_id") val youtubeId: String,
     @SerialName("channel_id") val channelId: String? = null,
+    /**
+     * TubeArchivist's own path to the video's thumbnail, its `vid_thumb_url` (v0.18), to fetch from
+     * TubeArchivist with the app's own token; null when the coordinator doesn't know it
+     */
+    @SerialName("thumb_url") val thumbUrl: String? = null,
 )
 
 @Serializable

@@ -94,6 +94,8 @@ object CoordinatorFeature {
     const val SETTINGS = "settings"
     /** `/api/playlist-sessions` and the `playlist_session_changed` event (v0.8) */
     const val PLAYLIST_SESSIONS = "playlist_sessions"
+    /** `video=1` on `GET /api/playlist-sessions` (v0.18): each session's video to carry on with */
+    const val PLAYLIST_SESSION_VIDEOS = "playlist_session_videos"
     /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
     const val SERVER_ADDRESSES = "server_addresses"
     /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */
