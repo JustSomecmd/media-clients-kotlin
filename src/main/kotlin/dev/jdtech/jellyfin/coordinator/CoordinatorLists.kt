@@ -110,3 +110,16 @@ data class CoordinatorRemovedVideo(
     val channel: String? = null,
     val published: String? = null,
 )
+
+/**
+ * Every video TubeArchivist holds for a channel (contract v0.17), newest published first: their
+ * YouTube IDs only. [indexed] is when the coordinator last read TubeArchivist's videos whole, null
+ * before its first read, when an app looks itself. A channel the coordinator doesn't know has none.
+ */
+@Serializable
+data class CoordinatorChannelVideos(
+    @SerialName("channel_id") val channelId: String = "",
+    @SerialName("youtube_ids") val youtubeIds: List<String> = emptyList(),
+    val total: Int = 0,
+    val indexed: String? = null,
+)

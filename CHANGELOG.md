@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 (2026-12-22)
+
+- **Every video of a channel** (coordinator contract v0.17, feature `channel_videos`): `CoordinatorApi.getChannelVideos(channelId, type)` (`GET /api/channels/<channel ID>/videos`) as `CoordinatorChannelVideos` (`channelId`, `youtubeIds` newest published first, `total`, and `indexed`, null before the coordinator's first whole read). `type` is `videos`, `shorts` or `streams`, or left out for every type.
+
 ## 0.20.0 (2026-12-22)
 
 - **A new VPN server for TubeArchivist** (coordinator contract v0.16, feature `vpn_switch`): `CoordinatorApi.getVpn()` (`GET /api/vpn`) as `CoordinatorVpn` (`status`, `address` as `CoordinatorVpnAddress`, `switching`, `error`, `attempts`, and `last` as `CoordinatorVpnSwitch` with `at`, `why`, `by`, `from`, `to`, `tries`, `seconds`, `sameAddress`), and `switchVpn()` (`POST /api/vpn/switch`), false when one is already under way (409 `busy`). The `vpn_server_changed` event is read with `CoordinatorEvent.vpnChange`; `CoordinatorVpnWhy` names its reasons.

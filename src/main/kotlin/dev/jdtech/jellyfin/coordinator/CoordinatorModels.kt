@@ -80,6 +80,8 @@ object CoordinatorFeature {
     const val FEATURED_CHANNELS = "featured_channels"
     /** `GET /api/channels/sizes` (v0.10) */
     const val CHANNEL_SIZES = "channel_sizes"
+    /** `GET /api/channels/<channel ID>/videos` (v0.17): every video ID of a channel */
+    const val CHANNEL_VIDEOS = "channel_videos"
     /** `GET /api/history` (v0.11) */
     const val HISTORY = "history"
     /** `POST` and `GET /api/seen`, `GET /api/seen/channels` and the `seen_changed` event (v0.12) */

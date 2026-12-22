@@ -61,4 +61,43 @@ class CoordinatorChannelSizesTest {
         assertEquals(4, sizes.total.videos)
         assertEquals("2026-12-18T10:00:00+00:00", sizes.indexed)
     }
+
+    @Test
+    fun channelVideosAreRead() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .addHeader("Content-Type", "application/json")
+                .body(
+                    """{"channel_id":"UC1","youtube_ids":["b","a"],"total":2,
+                    "indexed":"2026-12-22T10:00:00+00:00"}"""
+                )
+                .build()
+        )
+
+        val videos = api.getChannelVideos("UC1", type = "shorts")
+
+        val request = server.takeRequest()
+        assertEquals("/api/channels/UC1/videos", request.url.encodedPath)
+        assertEquals("shorts", request.url.queryParameter("type"))
+        assertEquals(listOf("b", "a"), videos.youtubeIds)
+        assertEquals(2, videos.total)
+        assertEquals("2026-12-22T10:00:00+00:00", videos.indexed)
+    }
+
+    @Test
+    fun channelVideosWithoutTypeAskForEveryType() = runBlocking {
+        server.enqueue(
+            MockResponse.Builder()
+                .addHeader("Content-Type", "application/json")
+                .body("""{"channel_id":"UC2","youtube_ids":[],"total":0,"indexed":null}""")
+                .build()
+        )
+
+        val videos = api.getChannelVideos("UC2")
+
+        val request = server.takeRequest()
+        assertNull(request.url.queryParameter("type"))
+        assertEquals(emptyList(), videos.youtubeIds)
+        assertNull(videos.indexed)
+    }
 }

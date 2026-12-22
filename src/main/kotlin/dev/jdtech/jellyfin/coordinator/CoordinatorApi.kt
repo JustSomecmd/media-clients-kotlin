@@ -643,6 +643,26 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         )
 
     /**
+     * Every video ID TubeArchivist holds for the channel [channelId], newest published first, of
+     * one [type] (`videos`, `shorts` or `streams`) or all. Needs
+     * [CoordinatorFeature.CHANNEL_VIDEOS].
+     */
+    suspend fun getChannelVideos(
+        channelId: String,
+        type: String? = null,
+    ): CoordinatorChannelVideos =
+        json.decodeFromString(
+            CoordinatorChannelVideos.serializer(),
+            get(
+                url("api/channels") {
+                    addPathSegment(channelId)
+                    addPathSegment("videos")
+                    type?.let { addQueryParameter("type", it) }
+                }
+            ),
+        )
+
+    /**
      * Up to [count] channels picked at random (at most 20), each with its newest [videos] (at most
      * 25). The same [seed] picks the same channels, such as the date for one pick a day. Needs
      * [CoordinatorFeature.FEATURED_CHANNELS].
