@@ -162,6 +162,26 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         return ping.watchedRule ?: CoordinatorWatchedRule()
     }
 
+    /**
+     * TubeArchivist's VPN (`GET /api/vpn`, v0.16): its state, address and last new server. Asks
+     * gluetun, so it can take a moment. Needs [CoordinatorFeature.VPN_SWITCH].
+     */
+    suspend fun getVpn(): CoordinatorVpn =
+        json.decodeFromString(CoordinatorVpn.serializer(), get(url("api/vpn")))
+
+    /**
+     * Has TubeArchivist's VPN pick a new server (`POST /api/vpn/switch`, v0.16). It takes some
+     * seconds, up to about a minute and a half; [getVpn] says `switching` meanwhile, and a
+     * `vpn_server_changed` event follows. Returns false when one was already under way.
+     */
+    suspend fun switchVpn(): Boolean =
+        try {
+            send("POST", url("api/vpn/switch"), "{}")
+            true
+        } catch (e: CoordinatorApiException) {
+            if (e.code == CONFLICT && e.errorCode == BUSY) false else throw e
+        }
+
     /** The coordinator's watched rule with who changed it last and when (`GET`, v0.15). */
     suspend fun getWatchedRule(): CoordinatorWatchedRule =
         json.decodeFromString(CoordinatorWatchedRule.serializer(), get(url("api/watched-rule")))
@@ -907,6 +927,8 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         const val PUSH_FAILED = "push_failed"
         /** TubeArchivist couldn't be read for a list (v0.7) */
         const val TA_ERROR = "ta_error"
+        /** A new VPN server is already being picked (v0.16) */
+        const val BUSY = "busy"
 
         /** What the coordinator pushes when no types are given (contract v0.3) */
         val DEFAULT_PUSH_TYPES =
@@ -923,6 +945,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         private const val SEEN_AT_ONCE = 500
         private const val PLAYER_MAX = 64
         private const val ERROR_MAX = 300
+        private const val CONFLICT = 409
         private const val PROGRESS_MESSAGE = "progress"
 
         // The comparison's writes say null outright, for a place or mark not written

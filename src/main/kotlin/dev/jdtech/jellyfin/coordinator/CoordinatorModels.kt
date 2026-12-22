@@ -101,6 +101,11 @@ object CoordinatorFeature {
      * event (v0.15): the coordinator's own rule for when TubeArchivist videos count as watched
      */
     const val WATCHED_RULE = "watched_rule"
+    /**
+     * `GET /api/vpn`, `POST /api/vpn/switch` and the `vpn_server_changed` event (v0.16): a new VPN
+     * server for TubeArchivist, listed while gluetun is set up on the coordinator
+     */
+    const val VPN_SWITCH = "vpn_switch"
 }
 
 /** The values of the ping's `progress_writes` (v0.4). */
@@ -152,6 +157,8 @@ object CoordinatorEventType {
     const val SEEN_CHANGED = "seen_changed"
     /** The rule for when TubeArchivist videos count as watched was changed (v0.15) */
     const val WATCHED_RULE_CHANGED = "watched_rule_changed"
+    /** TubeArchivist's VPN moved to a new server (v0.16) */
+    const val VPN_SERVER_CHANGED = "vpn_server_changed"
 }
 
 /** Something that happened on the coordinator. [data] depends on [type]. */
@@ -223,6 +230,10 @@ data class CoordinatorEvent(
     /** [data] of a `progress_writes_changed` event (v0.5); null for other types. */
     val progressWritesChange: CoordinatorProgressWritesChange?
         get() = if (type == CoordinatorEventType.PROGRESS_WRITES_CHANGED) readData() else null
+
+    /** [data] of a `vpn_server_changed` event (v0.16); null for other types. */
+    val vpnChange: CoordinatorVpnSwitch?
+        get() = if (type == CoordinatorEventType.VPN_SERVER_CHANGED) readData() else null
 
     /** [data] of a `watched_rule_changed` event (v0.15); null for other types. */
     val watchedRuleChange: CoordinatorWatchedRule?

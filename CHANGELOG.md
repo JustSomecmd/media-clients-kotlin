@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 (2026-12-22)
+
+- **A new VPN server for TubeArchivist** (coordinator contract v0.16, feature `vpn_switch`): `CoordinatorApi.getVpn()` (`GET /api/vpn`) as `CoordinatorVpn` (`status`, `address` as `CoordinatorVpnAddress`, `switching`, `error`, `attempts`, and `last` as `CoordinatorVpnSwitch` with `at`, `why`, `by`, `from`, `to`, `tries`, `seconds`, `sameAddress`), and `switchVpn()` (`POST /api/vpn/switch`), false when one is already under way (409 `busy`). The `vpn_server_changed` event is read with `CoordinatorEvent.vpnChange`; `CoordinatorVpnWhy` names its reasons.
+
 ## 0.19.0 (2026-12-22)
 
 - **The coordinator's own watched rule for TubeArchivist videos** (contract v0.15, feature `watched_rule`): `CoordinatorWatchedRule` (`leftSeconds`, `shortPercent`, `source`, `updated`, `device`, and `isWatched(positionMs, durationMs)` by the same rule as the coordinator). `CoordinatorPing.watchedRule`; `CoordinatorApi.watchedRule(fresh)` from the kept ping, null without the feature; `getWatchedRule()` (`GET /api/watched-rule`) and `setWatchedRule(leftSeconds, shortPercent)` (`PUT`, either or both), whose answer goes into the kept ping. The `watched_rule_changed` event is read with `CoordinatorEvent.watchedRuleChange` and changes the kept ping at once while `follow` runs.
