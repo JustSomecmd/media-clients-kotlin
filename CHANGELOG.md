@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0 (2026-12-22)
+
+- **Autoplay for JRWI on its own** (a shared setting, contract v0.8): `SharedSettings.AUTOPLAY_JRWI` (`autoplay_jrwi`, true or false), in `SharedSettings.KEYS`. `AUTOPLAY` stays for TubeArchivist's videos and Jellyfin's own; while the coordinator holds no `autoplay_jrwi`, an app takes `autoplay` for JRWI too.
+
 ## 0.21.0 (2026-12-22)
 
 - **Every video of a channel** (coordinator contract v0.17, feature `channel_videos`): `CoordinatorApi.getChannelVideos(channelId, type)` (`GET /api/channels/<channel ID>/videos`) as `CoordinatorChannelVideos` (`channelId`, `youtubeIds` newest published first, `total`, and `indexed`, null before the coordinator's first whole read). `type` is `videos`, `shorts` or `streams`, or left out for every type.

@@ -72,8 +72,10 @@ object SharedSettings {
     /** Milliseconds, as numbers */
     const val SEEK_BACK_MS = "seek_back_ms"
     const val SEEK_FORWARD_MS = "seek_forward_ms"
-    /** Booleans */
+    /** Booleans. [AUTOPLAY] is for TubeArchivist's videos and Jellyfin's own */
     const val AUTOPLAY = "autoplay"
+    /** Autoplay for JRWI episodes, kept apart; without it, [AUTOPLAY] stands for both */
+    const val AUTOPLAY_JRWI = "autoplay_jrwi"
     const val ACCENT_CONTROLS = "accent_controls"
     const val CHAPTER_MARKERS = "chapter_markers"
     const val OFFER_DELETE_DOWNLOADS = "offer_delete_downloads"
@@ -98,6 +100,7 @@ object SharedSettings {
             SEEK_BACK_MS,
             SEEK_FORWARD_MS,
             AUTOPLAY,
+            AUTOPLAY_JRWI,
             ACCENT_CONTROLS,
             CHAPTER_MARKERS,
             OFFER_DELETE_DOWNLOADS,
