@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0 (2026-12-23)
+
+- **TubeArchivist's playlists from the coordinator** (contract v0.19): `CoordinatorApi.getPlaylist(id)` gives a playlist with all its videos in one request and `getPlaylists(type)` every playlist (feature `CoordinatorFeature.PLAYLISTS`); `makePlaylist`, `addToPlaylist`, `removeFromPlaylist`, `moveInPlaylist`, `renamePlaylist` and `deletePlaylist` change TubeArchivist's own (`PLAYLIST_EDITS`), each answering a `CoordinatorPlaylistChanged`, which is `pending` for a change that takes longer than the coordinator lets a request wait. `playlistChanged(id)` tells it of a change made in TubeArchivist itself, and `CoordinatorEvent.playlistChange` reads the `playlist_changed` event.
+- `CoordinatorApi.deviceName()`: this device's name in the coordinator's events.
+- `TaPlaylist.videoCount`: how many videos a playlist has, also where its entries are left out.
+
 ## 0.24.0 (2026-12-23)
 
 - **A play queue** (`dev.jdtech.jellyfin.playqueue`): `PlayQueue`, the videos waiting to be played, kept by each device for itself (`playNext`, `addLast`, `remove`, `reordered`, `shuffled`, `encode` and `decode`), of `PlayQueueEntry` (a TubeArchivist video or a Jellyfin item). `PlayOrder` is the order a playlist is played in and where it is in it, with shuffling that keeps the one playing.

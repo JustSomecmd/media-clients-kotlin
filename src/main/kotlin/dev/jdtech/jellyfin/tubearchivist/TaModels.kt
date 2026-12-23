@@ -147,7 +147,13 @@ data class TaPlaylist(
     @SerialName("playlist_active") val active: Boolean? = null,
     /** top or bottom: where new videos are added */
     @SerialName("playlist_sort_order") val sortOrder: String? = null,
+    /** How many videos are in it, given by the coordinator where it leaves [entries] out. */
+    @SerialName("entry_count") val entryCount: Int? = null,
 ) {
+    /** How many videos are in it, downloaded or not. */
+    val videoCount: Int
+        get() = entryCount ?: entries.size
+
     /** One of TubeArchivist's own, which videos can be put in and taken out of. */
     val isCustom: Boolean
         get() = type == "custom"

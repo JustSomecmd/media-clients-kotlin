@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.net.offlineGate
 import dev.jdtech.jellyfin.sse.SseMessage
 import dev.jdtech.jellyfin.sse.sseMessages
 import dev.jdtech.jellyfin.sse.sseRetryDelay
+import dev.jdtech.jellyfin.tubearchivist.TaPlaylist
 import dev.jdtech.jellyfin.tubearchivist.TaPlaylistSession
 import dev.jdtech.jellyfin.tubearchivist.TaVideo
 import java.io.IOException
@@ -66,6 +67,9 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .build()
+
+    // A playlist read for the first time, or a change the coordinator waits 20 seconds for
+    private val patientClient = client.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
 
     // The stream sends a keep-alive every 15 seconds, so 45 quiet seconds means it's gone
     private val streamClient = client.newBuilder().readTimeout(45, TimeUnit.SECONDS).build()
@@ -134,6 +138,12 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         cachedPing(fresh)?.features?.toSet() ?: emptySet()
 
     suspend fun has(feature: String, fresh: Boolean = false): Boolean = feature in features(fresh)
+
+    /**
+     * This device's name on the coordinator, which its events give for what the device did. Read
+     * with the ping, as [features] are; null when it can't be reached.
+     */
+    suspend fun deviceName(): String? = cachedPing(fresh = false)?.device?.name
 
     /**
      * Whether the coordinator writes progress itself (v0.4): a [CoordinatorProgressWrites] name, or
@@ -779,6 +789,143 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             ),
         )
 
+    // TubeArchivist's playlists (v0.19)
+
+    /**
+     * Every playlist, or those of one [type] (`regular` or `custom`). Custom ones have their
+     * entries; regular ones only say how many they have ([TaPlaylist.videoCount]). Needs
+     * [CoordinatorFeature.PLAYLISTS].
+     */
+    suspend fun getPlaylists(type: String? = null): List<TaPlaylist> =
+        json
+            .decodeFromString(
+                CoordinatorPlaylistList.serializer(),
+                execute(
+                    request(
+                        url("api/playlists") { type?.let { addQueryParameter("type", it) } },
+                        token,
+                    ),
+                    patientClient,
+                ),
+            )
+            .playlists
+
+    /**
+     * A playlist with its downloaded videos in order. Throws with [NOT_FOUND] when TubeArchivist
+     * doesn't have it, and [TA_ERROR] when it can't be asked. Needs [CoordinatorFeature.PLAYLISTS].
+     */
+    suspend fun getPlaylist(playlistId: String): CoordinatorPlaylist =
+        json.decodeFromString(
+            CoordinatorPlaylist.serializer(),
+            execute(request(playlistUrl(playlistId), token), patientClient),
+        )
+
+    /** Tells the coordinator that the app changed a playlist in TubeArchivist itself. */
+    suspend fun playlistChanged(playlistId: String) {
+        send("POST", playlistUrl(playlistId, "changed"), "{}")
+    }
+
+    /**
+     * Makes a playlist of TubeArchivist's own with [youtubeIds] in it in that order. This and the
+     * other changes need [CoordinatorFeature.PLAYLIST_EDITS], and may come back
+     * [CoordinatorPlaylistChanged.pending].
+     */
+    suspend fun makePlaylist(
+        name: String,
+        youtubeIds: List<String> = emptyList(),
+    ): CoordinatorPlaylistChanged =
+        changePlaylist(
+            "POST",
+            url("api/playlists"),
+            buildJsonObject {
+                put("name", JsonPrimitive(name))
+                if (youtubeIds.isNotEmpty()) put("youtube_ids", ids(youtubeIds))
+            },
+        )
+
+    /** Adds the videos that aren't in the playlist yet; those that are stay where they are. */
+    suspend fun addToPlaylist(
+        playlistId: String,
+        youtubeIds: List<String>,
+        place: CoordinatorPlaylistPlace = CoordinatorPlaylistPlace.End,
+    ): CoordinatorPlaylistChanged =
+        changePlaylist(
+            "POST",
+            playlistUrl(playlistId, "add"),
+            buildJsonObject {
+                put("youtube_ids", ids(youtubeIds))
+                // Left out for the end, and null for the top
+                if (place is CoordinatorPlaylistPlace.After) {
+                    put("after", JsonPrimitive(place.videoId))
+                }
+            },
+        )
+
+    suspend fun removeFromPlaylist(
+        playlistId: String,
+        youtubeIds: List<String>,
+    ): CoordinatorPlaylistChanged =
+        changePlaylist(
+            "POST",
+            playlistUrl(playlistId, "remove"),
+            buildJsonObject { put("youtube_ids", ids(youtubeIds)) },
+        )
+
+    /** Moves a video to right after [after] in the playlist, or to the top for null. */
+    suspend fun moveInPlaylist(
+        playlistId: String,
+        youtubeId: String,
+        after: String?,
+    ): CoordinatorPlaylistChanged =
+        changePlaylist(
+            "POST",
+            playlistUrl(playlistId, "move"),
+            buildJsonObject {
+                put("youtube_id", JsonPrimitive(youtubeId))
+                put("after", JsonPrimitive(after))
+            },
+        )
+
+    /**
+     * Gives the playlist another name, and with it another ID, which its place among the playlists
+     * being watched goes along to. Watch Later isn't renamed.
+     */
+    suspend fun renamePlaylist(playlistId: String, name: String): CoordinatorPlaylistChanged =
+        changePlaylist(
+            "POST",
+            playlistUrl(playlistId, "rename"),
+            buildJsonObject { put("name", JsonPrimitive(name)) },
+        )
+
+    /** Deletes the playlist from TubeArchivist. Its videos stay. */
+    suspend fun deletePlaylist(playlistId: String): CoordinatorPlaylistChanged =
+        changePlaylist("DELETE", playlistUrl(playlistId), null)
+
+    private suspend fun changePlaylist(
+        method: String,
+        url: HttpUrl,
+        body: JsonObject?,
+    ): CoordinatorPlaylistChanged =
+        json.decodeFromString(
+            CoordinatorPlaylistChanged.serializer(),
+            execute(
+                request(url, token)
+                    .newBuilder()
+                    .method(method, body?.toString()?.toRequestBody(JSON_TYPE))
+                    .build(),
+                patientClient,
+            ),
+        )
+
+    private fun playlistUrl(playlistId: String, action: String? = null): HttpUrl =
+        url("api/playlists") {
+            addPathSegment(playlistId)
+            action?.let { addPathSegment(it) }
+        }
+
+    private fun ids(youtubeIds: List<String>) =
+        JsonArray(youtubeIds.distinct().map { JsonPrimitive(it) })
+
     /**
      * Where the apps reach each server (v0.8), for filling in the servers a new device hasn't set
      * up. Never a token. Needs [CoordinatorFeature.SERVER_ADDRESSES].
@@ -949,7 +1096,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         return execute(request(url, token).newBuilder().method(method, requestBody).build())
     }
 
-    private suspend fun execute(request: Request): String =
+    private suspend fun execute(request: Request, client: OkHttpClient = this.client): String =
         withContext(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
                 val text = response.body.string()

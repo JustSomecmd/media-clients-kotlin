@@ -96,6 +96,13 @@ object CoordinatorFeature {
     const val PLAYLIST_SESSIONS = "playlist_sessions"
     /** `video=1` on `GET /api/playlist-sessions` (v0.18): each session's video to carry on with */
     const val PLAYLIST_SESSION_VIDEOS = "playlist_session_videos"
+    /**
+     * `GET /api/playlists`, `GET /api/playlists/<id>`, `POST /api/playlists/<id>/changed` and the
+     * `playlist_changed` event (v0.19): what's in TubeArchivist's playlists
+     */
+    const val PLAYLISTS = "playlists"
+    /** Making, changing and deleting TubeArchivist's own playlists (v0.19) */
+    const val PLAYLIST_EDITS = "playlist_edits"
     /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
     const val SERVER_ADDRESSES = "server_addresses"
     /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */
@@ -153,6 +160,8 @@ object CoordinatorEventType {
     const val SETTINGS_CHANGED = "settings_changed"
     /** A note of a playlist being watched changed what the coordinator holds (v0.8) */
     const val PLAYLIST_SESSION_CHANGED = "playlist_session_changed"
+    /** A playlist was made, changed, renamed or deleted (v0.19) */
+    const val PLAYLIST_CHANGED = "playlist_changed"
     /** An archived video this device holds was handed over to TubeArchivist's copy (v0.9) */
     const val HELD_VIDEO_HANDED_OVER = "held_video_handed_over"
     /** Transcripts of episodes this device holds changed (v0.9) */
@@ -212,6 +221,10 @@ data class CoordinatorEvent(
     /** [data] of a `playlist_session_changed` event (v0.8); null for other types. */
     val playlistSessionChange: CoordinatorPlaylistSessionChange?
         get() = if (type == CoordinatorEventType.PLAYLIST_SESSION_CHANGED) readData() else null
+
+    /** [data] of a `playlist_changed` event (v0.19); null for other types. */
+    val playlistChange: CoordinatorPlaylistEvent?
+        get() = if (type == CoordinatorEventType.PLAYLIST_CHANGED) readData() else null
 
     /** [data] of a `ta_blocked` event; null for other types. */
     val taBlocked: CoordinatorTaBlocked?
