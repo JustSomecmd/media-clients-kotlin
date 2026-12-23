@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0 (2026-12-23)
+
+- **A play queue** (`dev.jdtech.jellyfin.playqueue`): `PlayQueue`, the videos waiting to be played, kept by each device for itself (`playNext`, `addLast`, `remove`, `reordered`, `shuffled`, `encode` and `decode`), of `PlayQueueEntry` (a TubeArchivist video or a Jellyfin item). `PlayOrder` is the order a playlist is played in and where it is in it, with shuffling that keeps the one playing.
+- **Editing TubeArchivist's own playlists**: `TaApi.moveInCustomPlaylist(playlistId, videoId, after)` moves a video to anywhere in the playlist in the fewest requests, `createCustomPlaylistWith(name, videoIds)`, `renameCustomPlaylist(playlistId, name)` (through a new playlist, as TubeArchivist can't rename one: the ID changes) and `deletePlaylist(playlistId, deleteVideos = false)`.
+- **A playlist in another order**: `TaPlaylistOrder` (newest, oldest, most viewed, longest, shortest, title, reversed), worked out on the device.
+
 ## 0.23.0 (2026-12-22)
 
 - **Each playlist's video to carry on with** (coordinator contract v0.18, feature `playlist_session_videos`): `CoordinatorApi.getPlaylistSessionVideos()` (`GET /api/playlist-sessions?video=1`) as `CoordinatorSessionVideo` (`session`, `resolved`, `video` as TubeArchivist's `TaVideo`, `number`, `count`, `playlist` as `CoordinatorSessionPlaylist` with `name` and `channelName`, and `gone` for a playlist TubeArchivist no longer has). An unresolved session (finished, or TubeArchivist not reached) is for the app to look up itself.

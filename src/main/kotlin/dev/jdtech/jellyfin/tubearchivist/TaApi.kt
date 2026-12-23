@@ -304,6 +304,27 @@ class TaApi(private val config: TaConfig) {
     suspend fun removeFromCustomPlaylist(playlistId: String, videoId: String): TaPlaylist =
         updateCustomPlaylist(playlistId, "remove", videoId)
 
+    /** Moves a video in one of TubeArchivist's own playlists; see [moveInCustomPlaylist]. */
+    internal suspend fun moveCustomPlaylistVideo(
+        playlistId: String,
+        videoId: String,
+        move: TaPlaylistMove,
+    ): TaPlaylist = updateCustomPlaylist(playlistId, move.name.lowercase(), videoId)
+
+    /**
+     * Deletes a playlist. Its videos stay on the server unless [deleteVideos]; TubeArchivist only
+     * takes that for playlists from YouTube.
+     */
+    suspend fun deletePlaylist(playlistId: String, deleteVideos: Boolean = false) {
+        send(
+            "DELETE",
+            url("api/playlist/$playlistId/") {
+                addQueryParameter("delete_videos", deleteVideos.toString())
+            },
+            null,
+        )
+    }
+
     private suspend fun updateCustomPlaylist(
         playlistId: String,
         action: String,
