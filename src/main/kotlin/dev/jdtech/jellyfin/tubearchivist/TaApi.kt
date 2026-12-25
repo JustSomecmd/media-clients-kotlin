@@ -392,10 +392,46 @@ class TaApi(private val config: TaConfig) {
         }
     }
 
-    /** Removes a video and its file from the server. */
-    suspend fun deleteVideo(videoId: String) {
-        send("DELETE", url("api/video/$videoId/") {}, null)
+    /**
+     * Removes a video and its file from the server. With [ignore] a TubeArchivist newer than 0.6.1
+     * puts it on the ignore list too; older ones leave that out, so [ignoreVideo] goes with it, as
+     * [deleteAndIgnore] does.
+     */
+    suspend fun deleteVideo(videoId: String, ignore: Boolean = false) {
+        send(
+            "DELETE",
+            url("api/video/$videoId/") { if (ignore) addQueryParameter("ignore", "true") },
+            null,
+        )
     }
+
+    /**
+     * Asks for a video that isn't on the server to be put on the ignore list, so it isn't
+     * downloaded again. TubeArchivist does it in the background, once it has the video's details
+     * from YouTube, and doesn't say when that fails: [waitUntilIgnored] tells.
+     */
+    suspend fun ignoreVideo(videoId: String) {
+        try {
+            setDownloadStatus(videoId, "ignore-force")
+        } catch (e: TaApiException) {
+            if (e.code != BAD_REQUEST) throw e
+            // Newer than 0.6.1: only with deleting it, also when it's gone already
+            try {
+                deleteVideo(videoId, ignore = true)
+            } catch (gone: TaApiException) {
+                if (gone.code != NOT_FOUND) throw gone
+            }
+        }
+    }
+
+    /** What the queue or the ignore list has of a video, or null when it's in neither. */
+    suspend fun getDownload(videoId: String): TaDownloadItem? =
+        try {
+            decode<TaDownloadItem>(get("api/download/$videoId/"))
+        } catch (e: TaApiException) {
+            if (e.code != NOT_FOUND) throw e
+            null
+        }
 
     /** Status is pending, ignore or priority (download it right away). */
     suspend fun setDownloadStatus(videoId: String, status: String) {
@@ -591,6 +627,11 @@ class TaApi(private val config: TaConfig) {
                 text
             }
         }
+
+    private companion object {
+        const val BAD_REQUEST = 400
+        const val NOT_FOUND = 404
+    }
 
     private fun errorMessage(code: Int, body: String): String {
         val detail =

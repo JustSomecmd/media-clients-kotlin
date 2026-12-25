@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.0 (2026-12-25)
+
+- **Deleting a TubeArchivist video so it isn't downloaded again**: `TaApi.deleteVideo(videoId, ignore = true)` and `ignoreVideo(videoId)` ask for it in the way of TubeArchivist 0.6.1 and of newer ones, which no longer take `ignore-force`. TubeArchivist does it in the background with the video's details from YouTube and doesn't say when that fails, so `waitUntilIgnored(videoIds)` waits for them to be on the ignore list and gives those that aren't. `TaApi.getDownload(videoId)` is what the queue or the ignore list has of a video.
+
 ## 0.25.0 (2026-12-23)
 
 - **TubeArchivist's playlists from the coordinator** (contract v0.19): `CoordinatorApi.getPlaylist(id)` gives a playlist with all its videos in one request and `getPlaylists(type)` every playlist (feature `CoordinatorFeature.PLAYLISTS`); `makePlaylist`, `addToPlaylist`, `removeFromPlaylist`, `moveInPlaylist`, `renamePlaylist` and `deletePlaylist` change TubeArchivist's own (`PLAYLIST_EDITS`), each answering a `CoordinatorPlaylistChanged`, which is `pending` for a change that takes longer than the coordinator lets a request wait. `playlistChanged(id)` tells it of a change made in TubeArchivist itself, and `CoordinatorEvent.playlistChange` reads the `playlist_changed` event.
