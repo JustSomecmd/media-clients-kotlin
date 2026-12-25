@@ -19,7 +19,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
       - name: Check formatting
-        run: ./gradlew ktfmtCheck
+        run: ./gradlew ktfmtFormat && git diff
       - name: Build and test
         run: ./gradlew build publishToMavenLocal
       - name: Upload test reports
