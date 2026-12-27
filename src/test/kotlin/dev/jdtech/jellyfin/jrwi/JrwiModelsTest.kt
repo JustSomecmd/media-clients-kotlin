@@ -110,8 +110,6 @@ class JrwiModelsTest {
                 listOf(first, second, second),
                 listOf(first, second.copy(from = 10)),
             )
-            .forEach {
-                assertEquals(emptyList(), JrwiTranscriptTimes.parts(line.copy(parts = it)))
-            }
+            .forEach { assertEquals(emptyList(), JrwiTranscriptTimes.parts(line.copy(parts = it))) }
     }
 }

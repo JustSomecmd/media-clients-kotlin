@@ -938,8 +938,8 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
 
     /**
      * A page of a topic's videos, ordered by when they were downloaded or, with [published],
-     * published, the newest first or with [oldestFirst] the other way around. [size] goes up to
-     * 100.
+     * published, the newest first or with [oldestFirst] the other way around. [size] goes up
+     * to 100.
      */
     suspend fun getTopicVideos(
         topicId: String,
@@ -963,16 +963,23 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         val answer = json.parseToJsonElement(body).jsonObject
         // TubeArchivist's own object with what the coordinator says of it beside its fields
         val videos =
-            answer["videos"]?.takeIf { it !is JsonNull }?.jsonArray.orEmpty().map { item ->
-                CoordinatorTopicVideo(
-                    video = json.decodeFromJsonElement(TaVideo.serializer(), item),
-                    topicBy = (item.jsonObject["topic_by"] as? JsonPrimitive)?.contentOrNull,
-                    suggested =
-                        (item.jsonObject["suggested"] as? JsonObject)?.let {
-                            json.decodeFromJsonElement(CoordinatorTopicSuggestion.serializer(), it)
-                        },
-                )
-            }
+            answer["videos"]
+                ?.takeIf { it !is JsonNull }
+                ?.jsonArray
+                .orEmpty()
+                .map { item ->
+                    CoordinatorTopicVideo(
+                        video = json.decodeFromJsonElement(TaVideo.serializer(), item),
+                        topicBy = (item.jsonObject["topic_by"] as? JsonPrimitive)?.contentOrNull,
+                        suggested =
+                            (item.jsonObject["suggested"] as? JsonObject)?.let {
+                                json.decodeFromJsonElement(
+                                    CoordinatorTopicSuggestion.serializer(),
+                                    it,
+                                )
+                            },
+                    )
+                }
         fun number(name: String) = (answer[name] as? JsonPrimitive)?.intOrNull
         return CoordinatorTopicVideos(
             videos = videos,
@@ -1069,10 +1076,10 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
                 "POST",
                 url("api/topics/place"),
                 buildJsonObject {
-                        put("topic_id", JsonPrimitive(topicId))
-                        put("youtube_ids", ids(youtubeIds))
-                        put("channel_ids", ids(channelIds))
-                    }
+                    put("topic_id", JsonPrimitive(topicId))
+                    put("youtube_ids", ids(youtubeIds))
+                    put("channel_ids", ids(channelIds))
+                }
                     .toString(),
             ),
         )
