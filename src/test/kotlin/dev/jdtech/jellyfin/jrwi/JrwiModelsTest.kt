@@ -79,4 +79,39 @@ class JrwiModelsTest {
         assertEquals(false, times.any)
         assertEquals(-1, times.lineAt(10.0))
     }
+
+    @Test
+    fun partIsTheLastOneStarted() {
+        val line =
+            JrwiTranscriptLine(
+                start = 12.0,
+                end = 24.6,
+                text = "Something is wrong here. No one seems to notice.",
+                parts =
+                    listOf(JrwiTranscriptPart(12.0, 15.1, 0), JrwiTranscriptPart(15.6, 24.6, 25)),
+            )
+        val times = JrwiTranscriptTimes(JrwiTranscript(aligned = true, lines = listOf(line)))
+        assertEquals(0, times.partAt(line, 11.0))
+        assertEquals(0, times.partAt(line, 15.4))
+        assertEquals(1, times.partAt(line, 15.5))
+        assertEquals(1, times.partAt(line, 100.0))
+        assertEquals(-1, times.partAt(line.copy(parts = emptyList()), 13.0))
+    }
+
+    @Test
+    fun partsThatDoNotCutTheTextAreLeftOut() {
+        val line = JrwiTranscriptLine(start = 1.0, text = "Only this.")
+        val first = JrwiTranscriptPart(1.0, 2.0, 0)
+        val second = JrwiTranscriptPart(2.0, 3.0, 5)
+        assertEquals(2, JrwiTranscriptTimes.parts(line.copy(parts = listOf(first, second))).size)
+        listOf(
+                listOf(first),
+                listOf(second, first),
+                listOf(first, second, second),
+                listOf(first, second.copy(from = 10)),
+            )
+            .forEach {
+                assertEquals(emptyList(), JrwiTranscriptTimes.parts(line.copy(parts = it)))
+            }
+    }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0 (2026-12-27)
+
+- **Times within a long transcript turn** (archiver contract v0.42, feature `JrwiFeature.TRANSCRIPT_PARTS`): `JrwiTranscriptLine.parts`, each a `JrwiTranscriptPart` with its `start`, `end` and `from`, where in the line's text it begins. `JrwiTranscriptTimes.partAt(line, seconds)` is the one being said, and `JrwiTranscriptTimes.parts(line)` a line's parts, or none when they don't fit its text. An older archiver sends none, and the lines stay as they were.
+
 ## 0.26.0 (2026-12-25)
 
 - **Deleting a TubeArchivist video so it isn't downloaded again**: `TaApi.deleteVideo(videoId, ignore = true)` and `ignoreVideo(videoId)` ask for it in the way of TubeArchivist 0.6.1 and of newer ones, which no longer take `ignore-force`. TubeArchivist does it in the background with the video's details from YouTube and doesn't say when that fails, so `waitUntilIgnored(videoIds)` waits for them to be on the ignore list and gives those that aren't. `TaApi.getDownload(videoId)` is what the queue or the ignore list has of a video.

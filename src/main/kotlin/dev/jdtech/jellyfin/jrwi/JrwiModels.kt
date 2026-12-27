@@ -46,6 +46,8 @@ object JrwiFeature {
     const val TRANSCRIPT = "transcript"
     /** The archiver decides when an episode is watched, for saves without `finished` (v0.22) */
     const val WATCHED = "watched"
+    /** `parts` on a transcript's long lines (v0.42) */
+    const val TRANSCRIPT_PARTS = "transcript_parts"
     /** `id` on events, and `after` on `GET /api/events` (v0.33) */
     const val EVENT_IDS = "event_ids"
     /** `device` and `player` on progress saves (v0.33) */
@@ -131,11 +133,28 @@ data class JrwiTranscriptLine(
     val end: Double? = null,
     val speaker: String? = null,
     val text: String = "",
+    /**
+     * Where a long turn's sentences begin and when they're said (v0.42), in order, the first at the
+     * line's own start. Empty for a short line, an untimed one, and from an older archiver. Read
+     * them with [JrwiTranscriptTimes.parts], which leaves out any that don't fit the text.
+     */
+    val parts: List<JrwiTranscriptPart> = emptyList(),
 )
 
 /**
- * Finds the line being said at a moment: the last timed line whose start has passed, as the web app
- * has it.
+ * A part of a long turn, about a sentence: its text begins at [from] in the line's, counted as
+ * Kotlin does, and runs to the next part's, or to the end.
+ */
+@Serializable
+data class JrwiTranscriptPart(
+    val start: Double = 0.0,
+    val end: Double = 0.0,
+    val from: Int = 0,
+)
+
+/**
+ * Finds the line being said at a moment, and the part of it: the last timed one whose start has
+ * passed, as the web app has it.
  */
 class JrwiTranscriptTimes(transcript: JrwiTranscript) {
     // The timed lines' places in the list, and their starts, in order
@@ -174,8 +193,33 @@ class JrwiTranscriptTimes(transcript: JrwiTranscript) {
         return if (found >= 0) timed[found] else -1
     }
 
-    private companion object {
-        const val EARLY_SECONDS = 0.15
+    /**
+     * The part of [line] being said at [seconds], as its place in [parts], or -1 when the line has
+     * none. The first until the second starts, also before the line itself does.
+     */
+    fun partAt(line: JrwiTranscriptLine, seconds: Double): Int {
+        val parts = parts(line)
+        if (parts.isEmpty()) return -1
+        return parts.indexOfLast { it.start <= seconds + EARLY_SECONDS }.coerceAtLeast(0)
+    }
+
+    companion object {
+        private const val EARLY_SECONDS = 0.15
+
+        /**
+         * The parts of [line], or none when it has fewer than two or they don't cut its text: the
+         * first has to begin at 0, and each later than the one before it, within the text.
+         */
+        fun parts(line: JrwiTranscriptLine): List<JrwiTranscriptPart> {
+            val parts = line.parts
+            val fits =
+                parts.size >= 2 &&
+                    line.start != null &&
+                    parts.first().from == 0 &&
+                    parts.last().from < line.text.length &&
+                    parts.zipWithNext().all { (one, next) -> one.from < next.from }
+            return if (fits) parts else emptyList()
+        }
     }
 }
 
