@@ -109,6 +109,10 @@ object CoordinatorFeature {
     const val TOPIC_SUGGESTIONS = "topic_suggestions"
     /** `POST /api/channels/changed` (v0.22) */
     const val CHANNELS_CHANGED = "channels_changed"
+    /** `GET /api/search` (v0.23): channels, playlists and videos, forgiving typos */
+    const val SEARCH = "search"
+    /** `/api/client-configs` (v0.23): each app's configuration, kept as files */
+    const val CLIENT_CONFIGS = "client_configs"
     /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
     const val SERVER_ADDRESSES = "server_addresses"
     /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */

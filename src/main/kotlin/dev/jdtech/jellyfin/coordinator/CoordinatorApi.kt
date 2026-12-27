@@ -1139,6 +1139,116 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     private fun ids(youtubeIds: List<String>) =
         JsonArray(youtubeIds.distinct().map { JsonPrimitive(it) })
 
+    // Search (v0.23)
+
+    /**
+     * Channels and playlists by name and videos by title, forgiving typos, with at most [channels],
+     * [playlists] and [videos] of each, up to 100; 0 leaves a kind out. [videosPage] gives more
+     * videos. TubeArchivist isn't asked, so it's quick enough to ask while someone types. Needs
+     * [CoordinatorFeature.SEARCH].
+     */
+    suspend fun search(
+        query: String,
+        channels: Int = 10,
+        playlists: Int = 10,
+        videos: Int = 30,
+        videosPage: Int = 1,
+    ): CoordinatorSearch {
+        val body =
+            get(
+                url("api/search") {
+                    addQueryParameter("q", query)
+                    addQueryParameter("channels", channels.toString())
+                    addQueryParameter("playlists", playlists.toString())
+                    addQueryParameter("videos", videos.toString())
+                    if (videosPage > 1) addQueryParameter("videos_page", videosPage.toString())
+                }
+            )
+        val answer = json.parseToJsonElement(body).jsonObject
+        fun items(kind: String): List<JsonObject> =
+            (answer[kind] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        fun near(item: JsonObject) =
+            (item["near"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() == true
+        fun counts(name: String) =
+            (answer[name] as? JsonObject)?.let {
+                json.decodeFromJsonElement(CoordinatorSearchCounts.serializer(), it)
+            } ?: CoordinatorSearchCounts()
+        return CoordinatorSearch(
+            channels =
+                items("channels").map {
+                    CoordinatorFound(
+                        json.decodeFromJsonElement(CoordinatorChannelSize.serializer(), it),
+                        near(it),
+                    )
+                },
+            playlists =
+                items("playlists").mapNotNull { item ->
+                    (item["playlist"] as? JsonObject)?.let {
+                        CoordinatorFound(
+                            json.decodeFromJsonElement(TaPlaylist.serializer(), it),
+                            near(item),
+                        )
+                    }
+                },
+            videos =
+                items("videos").map {
+                    CoordinatorFound(
+                        json.decodeFromJsonElement(TaVideo.serializer(), it),
+                        near(it),
+                    )
+                },
+            total = counts("total"),
+            exact = counts("exact"),
+            indexed = (answer["indexed"] as? JsonPrimitive)?.contentOrNull,
+        )
+    }
+
+    // The apps' own configurations (v0.23)
+
+    /**
+     * Has the coordinator keep this app's whole [config] as a file, unless it's the same as the
+     * last. [app] is small letters, figures and `-`; [format] is the app's own number for how
+     * [config] is laid out. No token or password may be in it: that throws with [HAS_SECRET], and a
+     * coordinator that can't write its files with [CANT_SAVE]. Needs
+     * [CoordinatorFeature.CLIENT_CONFIGS].
+     */
+    suspend fun saveClientConfig(
+        app: String,
+        appVersion: String?,
+        format: Int,
+        config: JsonObject,
+    ): CoordinatorClientConfigSaved =
+        json.decodeFromString(
+            CoordinatorClientConfigSaved.serializer(),
+            send(
+                "PUT",
+                url("api/client-configs"),
+                buildJsonObject {
+                    put("app", JsonPrimitive(app))
+                    appVersion?.let { put("app_version", JsonPrimitive(it)) }
+                    put("format", JsonPrimitive(format))
+                    put("config", config)
+                }
+                    .toString(),
+            ),
+        )
+
+    /** Every configuration kept, of every app and device, newest first, without what's in them. */
+    suspend fun getClientConfigs(): List<CoordinatorClientConfig> =
+        json
+            .decodeFromString(
+                CoordinatorClientConfigList.serializer(),
+                get(url("api/client-configs")),
+            )
+            .configs
+
+    /** One of them whole, [CoordinatorClientConfig.config] with it. */
+    suspend fun getClientConfig(id: String): CoordinatorClientConfig =
+        json.decodeFromString(
+            CoordinatorClientConfig.serializer(),
+            get(url("api/client-configs").newBuilder().addPathSegment(id).build()),
+        )
+
     /**
      * Where the apps reach each server (v0.8), for filling in the servers a new device hasn't set
      * up. Never a token. Needs [CoordinatorFeature.SERVER_ADDRESSES].
@@ -1358,6 +1468,10 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         const val NAME_TAKEN = "name_taken"
         /** There are as many topics as there can be (v0.22) */
         const val TOO_MANY = "too_many"
+        /** A configuration with a token or a password in it (v0.23); the message says where */
+        const val HAS_SECRET = "has_secret"
+        /** The coordinator can't write to its data folder (v0.23) */
+        const val CANT_SAVE = "cant_save"
         /** How many videos and channels [place] and [getTopicsOf] take together (v0.22) */
         const val PLACE_AT_ONCE = 500
 

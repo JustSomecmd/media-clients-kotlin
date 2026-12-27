@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0 (2026-12-28)
+
+- **Search that forgives typos, from the coordinator** (contract v0.23, feature `CoordinatorFeature.SEARCH`): `CoordinatorApi.search(query)` gives channels, playlists and videos, each with its own limit, as `CoordinatorFound` with `near` for what was only found by forgiving a typo. `videosPage` gives more videos.
+- **The same matching in the app itself** (`dev.jdtech.jellyfin.search`), for offline and without a coordinator: `SearchQuery(text)` with `name(name)`, `title(title, channel)` and `search(items) { name }`, each a `SearchMatch` that sorts the best first. `searchText` is a name as it's compared.
+- **An app's configuration kept on the coordinator** (contract v0.23, `CLIENT_CONFIGS`): `saveClientConfig(app, appVersion, format, config)`, `getClientConfigs()` and `getClientConfig(id)`. No token or password may be in it.
+
 ## 0.27.0 (2026-12-27)
 
 - **Times within a long transcript turn** (archiver contract v0.42, feature `JrwiFeature.TRANSCRIPT_PARTS`): `JrwiTranscriptLine.parts`, each a `JrwiTranscriptPart` with its `start`, `end` and `from`, where in the line's text it begins. `JrwiTranscriptTimes.partAt(line, seconds)` is the one being said, and `JrwiTranscriptTimes.parts(line)` a line's parts, or none when they don't fit its text. An older archiver sends none, and the lines stay as they were.
