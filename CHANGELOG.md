@@ -3,6 +3,9 @@
 ## 0.27.0 (2026-12-27)
 
 - **Times within a long transcript turn** (archiver contract v0.42, feature `JrwiFeature.TRANSCRIPT_PARTS`): `JrwiTranscriptLine.parts`, each a `JrwiTranscriptPart` with its `start`, `end` and `from`, where in the line's text it begins. `JrwiTranscriptTimes.partAt(line, seconds)` is the one being said, and `JrwiTranscriptTimes.parts(line)` a line's parts, or none when they don't fit its text. An older archiver sends none, and the lines stay as they were.
+- **Topics from the coordinator** (contract v0.22), which videos of channels that aren't followed are sorted under: `CoordinatorApi.getTopics()`, `getTopic(id)`, `getTopicVideos(id, page)`, `getTopicVideoIds(id)` and `getTopicsOf(videos, channels)`; `makeTopic`, `renameTopic`, `moveTopic`, `deleteTopic`, `place`, `pinChannel` and `setTopicRule` change them (`CoordinatorFeature.TOPICS`). Videos in Unsorted, `CoordinatorTopic.UNSORTED`, may have a `suggested` topic (`TOPIC_SUGGESTIONS`). `CoordinatorEvent.topicsChange` reads the `topics_changed` event.
+- `CoordinatorChannelSize` has the channel's `topicId`, `pinned` and `listed`, whether it's on the Channels tab.
+- `CoordinatorApi.channelsChanged()` (`CHANNELS_CHANGED`) has the coordinator read TubeArchivist's channels now, after an app subscribed or unsubscribed.
 
 ## 0.26.0 (2026-12-25)
 

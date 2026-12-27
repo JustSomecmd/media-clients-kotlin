@@ -79,6 +79,15 @@ data class CoordinatorChannelSize(
      */
     @SerialName("newest_download") val newestDownload: Long? = null,
     val channel: TaChannel? = null,
+    /** The topic the channel was put in, or null (v0.22). */
+    @SerialName("topic_id") val topicId: String? = null,
+    /** Pinned to the Channels tab (v0.22). */
+    val pinned: Boolean = false,
+    /**
+     * Whether it's on the Channels tab (v0.22): subscribed to, pinned, or in no topic with enough
+     * videos. Null from a coordinator without topics.
+     */
+    val listed: Boolean? = null,
 )
 
 /** All the channels' downloaded sizes summed. */

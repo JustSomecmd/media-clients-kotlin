@@ -23,7 +23,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
@@ -923,6 +926,209 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             action?.let { addPathSegment(it) }
         }
 
+    // Topics (v0.22)
+
+    /** Every topic in the user's order, with Unsorted. Needs [CoordinatorFeature.TOPICS]. */
+    suspend fun getTopics(): CoordinatorTopics =
+        json.decodeFromString(CoordinatorTopics.serializer(), get(url("api/topics")))
+
+    /** The topic [topicId], or [CoordinatorTopic.UNSORTED], and the channels put in it whole. */
+    suspend fun getTopic(topicId: String): CoordinatorTopicDetails =
+        json.decodeFromString(CoordinatorTopicDetails.serializer(), get(topicUrl(topicId)))
+
+    /**
+     * A page of a topic's videos, ordered by when they were downloaded or, with [published],
+     * published, the newest first or with [oldestFirst] the other way around. [size] goes up to
+     * 100.
+     */
+    suspend fun getTopicVideos(
+        topicId: String,
+        page: Int = 1,
+        size: Int = 25,
+        published: Boolean = false,
+        oldestFirst: Boolean = false,
+    ): CoordinatorTopicVideos {
+        val body =
+            execute(
+                request(
+                    topicUrl(topicId, "videos") {
+                        addQueryParameter("page", page.toString())
+                        addQueryParameter("size", size.toString())
+                        topicOrder(published, oldestFirst)
+                    },
+                    token,
+                ),
+                patientClient,
+            )
+        val answer = json.parseToJsonElement(body).jsonObject
+        // TubeArchivist's own object with what the coordinator says of it beside its fields
+        val videos =
+            answer["videos"]?.takeIf { it !is JsonNull }?.jsonArray.orEmpty().map { item ->
+                CoordinatorTopicVideo(
+                    video = json.decodeFromJsonElement(TaVideo.serializer(), item),
+                    topicBy = (item.jsonObject["topic_by"] as? JsonPrimitive)?.contentOrNull,
+                    suggested =
+                        (item.jsonObject["suggested"] as? JsonObject)?.let {
+                            json.decodeFromJsonElement(CoordinatorTopicSuggestion.serializer(), it)
+                        },
+                )
+            }
+        fun number(name: String) = (answer[name] as? JsonPrimitive)?.intOrNull
+        return CoordinatorTopicVideos(
+            videos = videos,
+            page = number("page") ?: page,
+            size = number("size") ?: size,
+            total = number("total") ?: videos.size,
+            indexed = (answer["indexed"] as? JsonPrimitive)?.contentOrNull,
+        )
+    }
+
+    /** All of a topic's videos by ID, in the order [getTopicVideos] gives them. */
+    suspend fun getTopicVideoIds(
+        topicId: String,
+        published: Boolean = false,
+        oldestFirst: Boolean = false,
+    ): CoordinatorTopicVideoIds =
+        json.decodeFromString(
+            CoordinatorTopicVideoIds.serializer(),
+            get(
+                topicUrl(topicId, "videos") {
+                    addQueryParameter("only", "ids")
+                    topicOrder(published, oldestFirst)
+                }
+            ),
+        )
+
+    private fun HttpUrl.Builder.topicOrder(published: Boolean, oldestFirst: Boolean) {
+        addQueryParameter("sort", if (published) "published" else "downloaded")
+        addQueryParameter("order", if (oldestFirst) "asc" else "desc")
+    }
+
+    /** Which topics these videos and channels are in, up to 500 of them together. */
+    suspend fun getTopicsOf(
+        youtubeIds: Collection<String> = emptyList(),
+        channelIds: Collection<String> = emptyList(),
+    ): CoordinatorTopicsOf =
+        json.decodeFromString(
+            CoordinatorTopicsOf.serializer(),
+            get(
+                url("api/topics/of") {
+                    if (youtubeIds.isNotEmpty()) {
+                        addQueryParameter("youtube_ids", youtubeIds.joinToString(","))
+                    }
+                    if (channelIds.isNotEmpty()) {
+                        addQueryParameter("channel_ids", channelIds.joinToString(","))
+                    }
+                }
+            ),
+        )
+
+    /** Makes a topic, last in the order. Throws with [NAME_TAKEN] when there's one named so. */
+    suspend fun makeTopic(name: String): CoordinatorTopic =
+        changeTopic(
+            "POST",
+            url("api/topics"),
+            buildJsonObject { put("name", JsonPrimitive(name)) },
+        )
+
+    /** Gives the topic another name. Its ID stays. */
+    suspend fun renameTopic(topicId: String, name: String): CoordinatorTopic =
+        changeTopic(
+            "PATCH",
+            topicUrl(topicId),
+            buildJsonObject { put("name", JsonPrimitive(name)) },
+        )
+
+    /** Moves the topic to right after [after] in the order, or to the top for null. */
+    suspend fun moveTopic(topicId: String, after: String?): CoordinatorTopic =
+        changeTopic(
+            "PATCH",
+            topicUrl(topicId),
+            buildJsonObject { put("after", JsonPrimitive(after)) },
+        )
+
+    /** Deletes the topic. Its videos stay, and go where the rules put them. */
+    suspend fun deleteTopic(topicId: String) {
+        send("DELETE", topicUrl(topicId), null)
+    }
+
+    /**
+     * Puts videos and whole channels in the topic [topicId], out of the one they were in, up to
+     * [PLACE_AT_ONCE] together. For null it takes away the place they were given themselves: a
+     * video then goes where its channel is. A video TubeArchivist doesn't have yet counts once it
+     * does.
+     */
+    suspend fun place(
+        topicId: String?,
+        youtubeIds: List<String> = emptyList(),
+        channelIds: List<String> = emptyList(),
+    ): CoordinatorPlaced =
+        json.decodeFromString(
+            CoordinatorPlaced.serializer(),
+            send(
+                "POST",
+                url("api/topics/place"),
+                buildJsonObject {
+                        put("topic_id", JsonPrimitive(topicId))
+                        put("youtube_ids", ids(youtubeIds))
+                        put("channel_ids", ids(channelIds))
+                    }
+                    .toString(),
+            ),
+        )
+
+    /** Pins a channel to the Channels tab, or takes the pin away. */
+    suspend fun pinChannel(channelId: String, pinned: Boolean): CoordinatorChannelTopic =
+        json.decodeFromString(
+            CoordinatorChannelTopic.serializer(),
+            send(
+                "PUT",
+                url("api/topics/pins") { addPathSegment(channelId) },
+                buildJsonObject { put("pinned", JsonPrimitive(pinned)) }.toString(),
+            ),
+        )
+
+    /** Sets from how many videos a channel is on the Channels tab by itself; null for never. */
+    suspend fun setTopicRule(channelVideos: Int?): CoordinatorTopicRule =
+        json
+            .decodeFromString(
+                CoordinatorTopicRuleAnswer.serializer(),
+                send(
+                    "PUT",
+                    url("api/topics/rule"),
+                    buildJsonObject { put("channel_videos", JsonPrimitive(channelVideos)) }
+                        .toString(),
+                ),
+            )
+            .rule
+
+    /**
+     * Tells the coordinator that the app subscribed or unsubscribed in TubeArchivist, so it reads
+     * the channels now rather than within 15 minutes. Needs [CoordinatorFeature.CHANNELS_CHANGED].
+     */
+    suspend fun channelsChanged() {
+        send("POST", url("api/channels/changed"), "{}")
+    }
+
+    private suspend fun changeTopic(method: String, url: HttpUrl, body: JsonObject) =
+        json
+            .decodeFromString(
+                CoordinatorTopicAnswer.serializer(),
+                send(method, url, body.toString()),
+            )
+            .topic
+
+    private fun topicUrl(
+        topicId: String,
+        what: String? = null,
+        query: HttpUrl.Builder.() -> Unit = {},
+    ): HttpUrl =
+        url("api/topics") {
+            addPathSegment(topicId)
+            what?.let { addPathSegment(it) }
+            query()
+        }
+
     private fun ids(youtubeIds: List<String>) =
         JsonArray(youtubeIds.distinct().map { JsonPrimitive(it) })
 
@@ -1141,6 +1347,12 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         const val TA_ERROR = "ta_error"
         /** A new VPN server is already being picked (v0.16) */
         const val BUSY = "busy"
+        /** Another topic has that name (v0.22) */
+        const val NAME_TAKEN = "name_taken"
+        /** There are as many topics as there can be (v0.22) */
+        const val TOO_MANY = "too_many"
+        /** How many videos and channels [place] and [getTopicsOf] take together (v0.22) */
+        const val PLACE_AT_ONCE = 500
 
         /** What the coordinator pushes when no types are given (contract v0.3) */
         val DEFAULT_PUSH_TYPES =
