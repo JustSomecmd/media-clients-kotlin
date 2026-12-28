@@ -526,6 +526,35 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
             .items
 
     /**
+     * Takes these videos off Continue watching, on every device, until they're played again (`POST
+     * /api/continue/remove`, v0.25). Their places and marks stay. Safe to send twice, and in parts
+     * beyond 500. Returns how many weren't off it yet. Needs [CoordinatorFeature.CONTINUE_REMOVE].
+     */
+    suspend fun removeFromContinue(youtubeIds: Collection<String>): Int =
+        moveInContinue("api/continue/remove", youtubeIds)
+
+    /** Puts videos back that [removeFromContinue] took off, each in its old spot. */
+    suspend fun restoreToContinue(youtubeIds: Collection<String>): Int =
+        moveInContinue("api/continue/restore", youtubeIds)
+
+    private suspend fun moveInContinue(path: String, youtubeIds: Collection<String>): Int {
+        var changed = 0
+        for (part in youtubeIds.distinct().chunked(CONTINUE_AT_ONCE)) {
+            val body = buildJsonObject {
+                put("youtube_ids", JsonArray(part.map { JsonPrimitive(it) }))
+            }
+            changed +=
+                json
+                    .decodeFromString(
+                        CoordinatorContinueMoved.serializer(),
+                        send("POST", url(path), body.toString()),
+                    )
+                    .changed
+        }
+        return changed
+    }
+
+    /**
      * A page of the videos TubeArchivist marks removed from YouTube, newest published first ([size]
      * up to 100). Needs [CoordinatorFeature.REMOVED_LIST]; while [CoordinatorRemoved.indexed] is
      * null the list hasn't been read whole yet.
@@ -1488,6 +1517,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         private const val PROGRESS_PER_REQUEST = 100
         private const val WRITES_PER_REQUEST = 200
         private const val SEEN_AT_ONCE = 500
+        private const val CONTINUE_AT_ONCE = 500
         private const val PLAYER_MAX = 64
         private const val ERROR_MAX = 300
         private const val CONFLICT = 409

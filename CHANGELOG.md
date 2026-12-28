@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.29.0 (2026-12-28)
+
+- **Videos taken off Continue watching** (coordinator contract v0.25, feature `CoordinatorFeature.CONTINUE_REMOVE`): `CoordinatorApi.removeFromContinue(youtubeIds)` and `restoreToContinue(youtubeIds)`. Their places and watched marks stay, and playing one again puts it back. `CoordinatorEvent.continueChange` reads the `continue_changed` event as `CoordinatorContinueChange` (`youtubeIds`, `removed`, `device`).
+- With the same contract, a save with `finished` and without `player` is a mark by hand, which the watch history leaves out. So a player always gives `player` to `saveProgress`, and a watched button leaves it out.
+
 ## 0.28.0 (2026-12-28)
 
 - **Search that forgives typos, from the coordinator** (contract v0.23, feature `CoordinatorFeature.SEARCH`): `CoordinatorApi.search(query)` gives channels, playlists and videos, each with its own limit, as `CoordinatorFound` with `near` for what was only found by forgiving a typo. `videosPage` gives more videos.

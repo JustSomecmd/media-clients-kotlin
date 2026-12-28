@@ -70,6 +70,11 @@ object CoordinatorFeature {
      * `progress_writes_changed` event (v0.5)
      */
     const val PROGRESS = "progress"
+    /**
+     * `POST /api/continue/remove` and `/restore`, and the `continue_changed` event (v0.25): videos
+     * taken off Continue watching with their places kept
+     */
+    const val CONTINUE_REMOVE = "continue_remove"
     /** `POST /api/progress/writes` (v0.6): apps report the progress writes they make themselves */
     const val PROGRESS_COMPARE = "progress_compare"
     /** `GET /api/removed` and the `video_removed` event (v0.7) */
@@ -159,6 +164,8 @@ object CoordinatorEventType {
     const val PUSH_TEST = "push_test"
     /** `progress_writes` changed on the coordinator's Settings page (v0.5) */
     const val PROGRESS_WRITES_CHANGED = "progress_writes_changed"
+    /** Videos were taken off Continue watching, or put back (v0.25) */
+    const val CONTINUE_CHANGED = "continue_changed"
     /**
      * A video was found removed from YouTube since the last read (v0.7). Its name starts with
      * `video_` but it isn't a download: read it with [CoordinatorEvent.removed].
@@ -263,6 +270,10 @@ data class CoordinatorEvent(
     /** [data] of a `progress_writes_changed` event (v0.5); null for other types. */
     val progressWritesChange: CoordinatorProgressWritesChange?
         get() = if (type == CoordinatorEventType.PROGRESS_WRITES_CHANGED) readData() else null
+
+    /** [data] of a `continue_changed` event (v0.25); null for other types. */
+    val continueChange: CoordinatorContinueChange?
+        get() = if (type == CoordinatorEventType.CONTINUE_CHANGED) readData() else null
 
     /** [data] of a `vpn_server_changed` event (v0.16); null for other types. */
     val vpnChange: CoordinatorVpnSwitch?

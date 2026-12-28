@@ -132,6 +132,21 @@ internal data class CoordinatorProgressList(val progress: List<CoordinatorProgre
 @Serializable
 internal data class CoordinatorContinue(val items: List<CoordinatorProgress> = emptyList())
 
+/** How many of the videos sent weren't off, or on, Continue watching yet. */
+@Serializable internal data class CoordinatorContinueMoved(val changed: Int = 0)
+
+/**
+ * [data][CoordinatorEvent.data] of a `continue_changed` event: the videos [device] took off
+ * Continue watching, or put back when they're not [removed]. One that's played again comes back
+ * without it, on the stream's `progress` message.
+ */
+@Serializable
+data class CoordinatorContinueChange(
+    @SerialName("youtube_ids") val youtubeIds: List<String> = emptyList(),
+    val removed: Boolean = true,
+    val device: String? = null,
+)
+
 @Serializable internal data class CoordinatorWrites(val writes: List<CoordinatorProgressWrite>)
 
 @Serializable internal data class CoordinatorWritesKept(val kept: Int = 0)
