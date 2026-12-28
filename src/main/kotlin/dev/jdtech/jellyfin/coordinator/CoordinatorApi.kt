@@ -555,9 +555,9 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     }
 
     /**
-     * A page of the videos TubeArchivist marks removed from YouTube, newest published first ([size]
-     * up to 100). Needs [CoordinatorFeature.REMOVED_LIST]; while [CoordinatorRemoved.indexed] is
-     * null the list hasn't been read whole yet.
+     * A page of the videos that can't be watched on YouTube any more, newest published first
+     * ([size] up to 100). Needs [CoordinatorFeature.REMOVED_LIST]; while
+     * [CoordinatorRemoved.indexed] is null the list hasn't been read whole yet.
      */
     suspend fun getRemoved(page: Int = 1, size: Int? = null): CoordinatorRemoved =
         json.decodeFromString(

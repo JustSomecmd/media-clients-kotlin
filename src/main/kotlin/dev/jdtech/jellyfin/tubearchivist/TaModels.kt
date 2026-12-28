@@ -49,7 +49,43 @@ data class TaVideo(
     val active: Boolean? = null,
     /** IDs of the playlists the video is in. */
     val playlist: List<String> = emptyList(),
+    /**
+     * Why it can't be watched on YouTube any more, in the media coordinator's list of those (its
+     * contract v0.24). TubeArchivist itself has no reason, so it's null anywhere else.
+     */
+    val unavailable: TaUnavailable? = null,
 )
+
+/** What YouTube said of a video that can't be watched there any more. */
+@Serializable
+data class TaUnavailable(
+    /** As it was sent; [why] is what it means. */
+    val reason: String? = null,
+    /** YouTube's own words, in English. */
+    val words: String? = null,
+    /** When the coordinator put it on its list, not when it went from YouTube. */
+    val since: String? = null,
+    /** When YouTube was last asked. */
+    val checked: String? = null,
+) {
+    val why: TaUnavailableReason
+        get() = TaUnavailableReason.of(reason)
+}
+
+/** Why a video can't be watched on YouTube any more. */
+enum class TaUnavailableReason(val value: String) {
+    REMOVED("removed"),
+    PRIVATE("private"),
+    MEMBERS_ONLY("members_only"),
+    /** Gone, with the account of its channel. */
+    ACCOUNT_TERMINATED("account_terminated");
+
+    companion object {
+        /** One that isn't known yet counts as [REMOVED], as the coordinator's contract asks. */
+        fun of(value: String?): TaUnavailableReason =
+            entries.firstOrNull { it.value == value } ?: REMOVED
+    }
+}
 
 /** A video or audio stream in the downloaded file. */
 @Serializable

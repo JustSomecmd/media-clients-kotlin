@@ -1,13 +1,18 @@
 package dev.jdtech.jellyfin.coordinator
 
 import dev.jdtech.jellyfin.tubearchivist.TaChannel
+import dev.jdtech.jellyfin.tubearchivist.TaUnavailableReason
 import dev.jdtech.jellyfin.tubearchivist.TaVideo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Contract v0.7: phase 4's lists. The videos and channels in them are TubeArchivist's own objects.
 
-/** A page of the videos TubeArchivist marks removed from YouTube, newest published first. */
+/**
+ * A page of the videos that can't be watched on YouTube any more, newest published first, each with
+ * the reason in [TaVideo.unavailable]. A coordinator without [CoordinatorFeature.REMOVED_CHECKED]
+ * gives every video TubeArchivist marks removed, and no reasons.
+ */
 @Serializable
 data class CoordinatorRemoved(
     val videos: List<TaVideo> = emptyList(),
@@ -19,6 +24,11 @@ data class CoordinatorRemoved(
     val more: Boolean = false,
     /** When the list was last read whole; null before the first read, when an app looks itself */
     val indexed: String? = null,
+    /**
+     * How many more TubeArchivist marks removed that YouTube hasn't been asked about yet (v0.24).
+     * They're not in [videos] or [total].
+     */
+    val checking: Int = 0,
 )
 
 /**
@@ -110,7 +120,10 @@ data class CoordinatorChannelSizes(
     val indexed: String? = null,
 )
 
-/** What a `video_removed` event says: a video found removed from YouTube since the last read. */
+/**
+ * What a `video_removed` event says: a video that can't be watched on YouTube any more. [reason]
+ * and [words] are as in [TaVideo.unavailable] (v0.24), null from an older coordinator.
+ */
 @Serializable
 data class CoordinatorRemovedVideo(
     @SerialName("youtube_id") val youtubeId: String,
@@ -118,7 +131,13 @@ data class CoordinatorRemovedVideo(
     @SerialName("channel_id") val channelId: String? = null,
     val channel: String? = null,
     val published: String? = null,
-)
+    val reason: String? = null,
+    val words: String? = null,
+) {
+    /** One without a reason counts as removed. */
+    val why: TaUnavailableReason
+        get() = TaUnavailableReason.of(reason)
+}
 
 /**
  * Every video TubeArchivist holds for a channel (contract v0.17), newest published first: their

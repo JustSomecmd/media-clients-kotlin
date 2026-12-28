@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0 (2026-12-28)
+
+- **Why a video can't be watched on YouTube any more** (coordinator contract v0.24, feature `CoordinatorFeature.REMOVED_CHECKED`): `TaVideo.unavailable` on the videos of `CoordinatorApi.getRemoved()`, with `why` as a `TaUnavailableReason`: removed, private, members only, or the channel's account terminated. `CoordinatorRemoved.checking` is how many more YouTube hasn't been asked about yet. `CoordinatorRemovedVideo` (`video_removed`) has the same `reason`, `words` and `why`. Nothing changes with an older coordinator.
+
 ## 0.29.0 (2026-12-28)
 
 - **Videos taken off Continue watching** (coordinator contract v0.25, feature `CoordinatorFeature.CONTINUE_REMOVE`): `CoordinatorApi.removeFromContinue(youtubeIds)` and `restoreToContinue(youtubeIds)`. Their places and watched marks stay, and playing one again puts it back. `CoordinatorEvent.continueChange` reads the `continue_changed` event as `CoordinatorContinueChange` (`youtubeIds`, `removed`, `device`).

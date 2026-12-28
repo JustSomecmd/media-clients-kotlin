@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.coordinator
 
+import dev.jdtech.jellyfin.tubearchivist.TaUnavailableReason
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -310,6 +311,39 @@ class CoordinatorApiTest {
         assertEquals(41, page.total)
         assertEquals(false, page.more)
         assertEquals("2026-12-15T14:02:11+00:00", page.indexed)
+        // From a coordinator before v0.24
+        assertNull(page.videos[0].unavailable)
+        assertEquals(0, page.checking)
+    }
+
+    @Test
+    fun removedVideosHaveTheirReason() = runBlocking {
+        server.enqueue(
+            json(
+                """{"videos":[
+                {"youtube_id":"v1","active":false,"unavailable":{"reason":"private",
+                "words":"This is a private video.","since":"2026-12-28T12:00:00+00:00",
+                "checked":"2026-12-29T12:01:00+00:00"}},
+                {"youtube_id":"v2","active":false,"unavailable":{"reason":"members_only","words":null}},
+                {"youtube_id":"v3","active":false,"unavailable":{"reason":"account_terminated"}},
+                {"youtube_id":"v4","active":false,"unavailable":{"reason":"something_new"}}],
+                "total":4,"checking":63,"page":1,"page_size":25,"more":false,"indexed":"x"}"""
+            )
+        )
+
+        val page = api.getRemoved()
+
+        assertEquals(
+            listOf(
+                TaUnavailableReason.PRIVATE,
+                TaUnavailableReason.MEMBERS_ONLY,
+                TaUnavailableReason.ACCOUNT_TERMINATED,
+                TaUnavailableReason.REMOVED,
+            ),
+            page.videos.map { it.unavailable?.why },
+        )
+        assertEquals("This is a private video.", page.videos[0].unavailable?.words)
+        assertEquals(63, page.checking)
     }
 
     @Test
@@ -365,8 +399,17 @@ class CoordinatorApiTest {
                     .toByteArray()
             ) as CoordinatorPushMessage.Event
         assertEquals("gone1", removed.event.removed?.youtubeId)
+        assertEquals(TaUnavailableReason.REMOVED, removed.event.removed?.why)
         // Not a download, though its name starts with video_
         assertNull(removed.event.video)
+
+        val private =
+            api.readPushMessage(
+                """{"id":11,"type":"video_removed","at":"x",
+                "data":{"youtube_id":"v1","reason":"private","words":"This is a private video."}}"""
+                    .toByteArray()
+            ) as CoordinatorPushMessage.Event
+        assertEquals(TaUnavailableReason.PRIVATE, private.event.removed?.why)
 
         val watchLater =
             api.readPushMessage(

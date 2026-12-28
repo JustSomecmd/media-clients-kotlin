@@ -79,6 +79,11 @@ object CoordinatorFeature {
     const val PROGRESS_COMPARE = "progress_compare"
     /** `GET /api/removed` and the `video_removed` event (v0.7) */
     const val REMOVED_LIST = "removed_list"
+    /**
+     * The list of [REMOVED_LIST] and its event have only what YouTube itself says can't be watched
+     * there any more, each with the reason (v0.24)
+     */
+    const val REMOVED_CHECKED = "removed_checked"
     /** `GET /api/watch-later`, `POST /api/watch-later/changed` and `watch_later_changed` (v0.7) */
     const val WATCH_LATER = "watch_later"
     /** `GET /api/channels/featured` (v0.7) */
@@ -167,8 +172,8 @@ object CoordinatorEventType {
     /** Videos were taken off Continue watching, or put back (v0.25) */
     const val CONTINUE_CHANGED = "continue_changed"
     /**
-     * A video was found removed from YouTube since the last read (v0.7). Its name starts with
-     * `video_` but it isn't a download: read it with [CoordinatorEvent.removed].
+     * A video can't be watched on YouTube any more (v0.7). Its name starts with `video_` but it
+     * isn't a download: read it with [CoordinatorEvent.removed].
      */
     const val VIDEO_REMOVED = "video_removed"
     /** Watch Later's playlist or one of its counts changed (v0.7) */
