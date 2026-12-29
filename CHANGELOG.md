@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.31.0
+
+- **Segments marked by hand** (feature `CoordinatorFeature.SEGMENTS`), parts of a TubeArchivist video to skip beside SponsorBlock's own: `CoordinatorApi.getSegments(youtubeId)`, or for many videos at once, `saveSegment(youtubeId, segment)` and `deleteSegment(youtubeId, segmentId)`. A `CoordinatorSegment` has an ID the app makes, its `start` and `end` in seconds, and one of `CoordinatorSegment.CATEGORIES`. `CoordinatorEvent.segmentsChange` reads the `segments_changed` event.
+
 ## 0.30.0 (2026-12-28)
 
 - **Why a video can't be watched on YouTube any more** (coordinator contract v0.24, feature `CoordinatorFeature.REMOVED_CHECKED`): `TaVideo.unavailable` on the videos of `CoordinatorApi.getRemoved()`, with `why` as a `TaUnavailableReason`: removed, private, members only, or the channel's account terminated. `CoordinatorRemoved.checking` is how many more YouTube hasn't been asked about yet. `CoordinatorRemovedVideo` (`video_removed`) has the same `reason`, `words` and `why`. Nothing changes with an older coordinator.

@@ -123,6 +123,8 @@ object CoordinatorFeature {
     const val SEARCH = "search"
     /** `/api/client-configs` (v0.23): each app's configuration, kept as files */
     const val CLIENT_CONFIGS = "client_configs"
+    /** `/api/segments` and the `segments_changed` event: parts of videos marked by hand to skip */
+    const val SEGMENTS = "segments"
     /** `GET /api/servers` (v0.8): where the apps reach each server, never a token */
     const val SERVER_ADDRESSES = "server_addresses"
     /** `PUT`/`GET /api/holdings`, `/api/holdings/others` and the `held_*` events (v0.9) */
@@ -186,6 +188,8 @@ object CoordinatorEventType {
     const val PLAYLIST_CHANGED = "playlist_changed"
     /** Topics, what's in them or what's on the Channels tab changed (v0.22) */
     const val TOPICS_CHANGED = "topics_changed"
+    /** A segment of a video was marked, changed or taken away by hand */
+    const val SEGMENTS_CHANGED = "segments_changed"
     /** An archived video this device holds was handed over to TubeArchivist's copy (v0.9) */
     const val HELD_VIDEO_HANDED_OVER = "held_video_handed_over"
     /** Transcripts of episodes this device holds changed (v0.9) */
@@ -253,6 +257,10 @@ data class CoordinatorEvent(
     /** [data] of a `topics_changed` event (v0.22); null for other types. */
     val topicsChange: CoordinatorTopicsEvent?
         get() = if (type == CoordinatorEventType.TOPICS_CHANGED) readData() else null
+
+    /** [data] of a `segments_changed` event; null for other types. */
+    val segmentsChange: CoordinatorSegmentsChange?
+        get() = if (type == CoordinatorEventType.SEGMENTS_CHANGED) readData() else null
 
     /** [data] of a `ta_blocked` event; null for other types. */
     val taBlocked: CoordinatorTaBlocked?

@@ -668,6 +668,69 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     }
 
     /**
+     * The segments of a video that were marked by hand (`GET /api/segments/<video ID>`), by where
+     * they start. Needs [CoordinatorFeature.SEGMENTS], as the other three do.
+     */
+    suspend fun getSegments(youtubeId: String): List<CoordinatorSegment> =
+        json
+            .decodeFromString(
+                CoordinatorVideoSegments.serializer(),
+                get(url("api/segments") { addPathSegment(youtubeId) }),
+            )
+            .segments
+
+    /**
+     * The same for many videos, such as those downloaded to the phone, by video ID and only those
+     * that have any. Up to 100 at once, asked in parts beyond that.
+     */
+    suspend fun getSegments(youtubeIds: Collection<String>): Map<String, List<CoordinatorSegment>> =
+        youtubeIds
+            .distinct()
+            .chunked(SEGMENTS_OF_AT_ONCE)
+            .flatMap { part ->
+                val ids = part.joinToString(",")
+                json
+                    .decodeFromString(
+                        CoordinatorSegmentsOfMany.serializer(),
+                        get(url("api/segments") { addQueryParameter("youtube_ids", ids) }),
+                    )
+                    .videos
+            }
+            .filter { it.segments.isNotEmpty() }
+            .associate { it.youtubeId to it.segments }
+
+    /** Marks [segment] in the video, or changes the one with its ID. Safe to send twice. */
+    suspend fun saveSegment(youtubeId: String, segment: CoordinatorSegment): CoordinatorSegment =
+        json.decodeFromString(
+            CoordinatorSegment.serializer(),
+            send(
+                "PUT",
+                segmentUrl(youtubeId, segment.id),
+                buildJsonObject {
+                    put("start", JsonPrimitive(segment.start))
+                    put("end", JsonPrimitive(segment.end))
+                    put("category", JsonPrimitive(segment.category))
+                }
+                    .toString(),
+            ),
+        )
+
+    /** Takes a segment away. One that's gone already is fine too. */
+    suspend fun deleteSegment(youtubeId: String, segmentId: String) {
+        try {
+            send("DELETE", segmentUrl(youtubeId, segmentId), null)
+        } catch (e: CoordinatorApiException) {
+            if (e.code != 404) throw e
+        }
+    }
+
+    private fun segmentUrl(youtubeId: String, segmentId: String): HttpUrl =
+        url("api/segments") {
+            addPathSegment(youtubeId)
+            addPathSegment(segmentId)
+        }
+
+    /**
      * Every channel TubeArchivist has with what its downloaded videos come to (`GET
      * /api/channels/sizes`), ordered by [sort] (`size`, `name`, `videos`, `duration` or, since
      * coordinator 0.14.0, `subscribers`) and [order] (`desc` or `asc`).
@@ -1518,6 +1581,7 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
         private const val WRITES_PER_REQUEST = 200
         private const val SEEN_AT_ONCE = 500
         private const val CONTINUE_AT_ONCE = 500
+        private const val SEGMENTS_OF_AT_ONCE = 100
         private const val PLAYER_MAX = 64
         private const val ERROR_MAX = 300
         private const val CONFLICT = 409
