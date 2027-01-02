@@ -11,12 +11,11 @@ interface TextPiece {
 
     /** The [marks] that are in [text], for whoever draws them. */
     val ranges: List<IntRange>
-        get() =
-            marks.mapNotNull { mark ->
-                val from = mark.getOrNull(0) ?: return@mapNotNull null
-                val to = mark.getOrNull(1) ?: return@mapNotNull null
-                if (from in 0 until to && to <= text.length) from until to else null
-            }
+        get() = marks.mapNotNull { mark ->
+            val from = mark.getOrNull(0) ?: return@mapNotNull null
+            val to = mark.getOrNull(1) ?: return@mapNotNull null
+            if (from in 0 until to && to <= text.length) from until to else null
+        }
 }
 
 /**
@@ -114,8 +113,7 @@ class TextResults<T>(val items: List<Pair<T, TextFound>>, val near: Boolean)
 /** Where in [text] what was typed is: [terms] of its words, at [marks]. */
 class TextFound(private val text: String, val terms: Int, val marks: List<IntRange>) {
     /**
-     * The text around the first of them, up to about [length] characters, with "…" where it's
-     * cut.
+     * The text around the first of them, up to about [length] characters, with "…" where it's cut.
      */
     fun piece(length: Int = PIECE): Piece {
         var from = 0
@@ -144,9 +142,7 @@ class TextFound(private val text: String, val terms: Int, val marks: List<IntRan
             marks =
                 marks
                     .filter { it.last >= from && it.first < to }
-                    .map {
-                        listOf(maxOf(it.first, from) + shift, minOf(it.last + 1, to) + shift)
-                    },
+                    .map { listOf(maxOf(it.first, from) + shift, minOf(it.last + 1, to) + shift) },
         )
     }
 
