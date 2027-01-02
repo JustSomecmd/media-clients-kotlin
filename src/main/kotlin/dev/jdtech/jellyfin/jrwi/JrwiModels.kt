@@ -82,6 +82,8 @@ object JrwiFeature {
     const val AUDIO_IMAGE = "audio_image"
     /** `GET /api/up-next` and hiding a show from it (v0.38) */
     const val UP_NEXT = "up_next"
+    /** `GET /api/search` in transcripts and comments, and `around` on the comment lists (v0.44) */
+    const val SEARCH_TEXT = "search_text"
 }
 
 /** The archiver's event types. Apps ignore the rest, as the contract asks. */

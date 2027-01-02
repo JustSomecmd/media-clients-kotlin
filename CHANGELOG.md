@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.32.0
+
+- **Searching what's said and written in the JRWI archive** (archiver contract v0.44, feature `JrwiFeature.SEARCH_TEXT`): `JrwiApi.searchLines(query)` gives the episodes whose transcript has every word, each with its best three lines, and `searchLinesOf(itemId, query)` all of one episode. `searchComments(query)` gives comments with the post they're on. A `JrwiFoundLine` has its `line` and `part` in the transcript, which are the same in every version's timeline, and `start` in the main post's. Both kinds are a `TextPiece`: the `text` around the match, and where in it the match is as `ranges`.
+- **The same matching in the app itself** (`dev.jdtech.jellyfin.search`), for offline: `TextQuery(typed)` with `find(text)` and `search(items) { text }`. `TextFound.piece()` is the text around the first match.
+- **Members only apart from what's unavailable** (coordinator contract v0.28, feature `CoordinatorFeature.REMOVED_KINDS`): `CoordinatorApi.getRemoved(kind = …)` keeps the list to one of the two, and `CoordinatorRemoved.unavailable` and `membersOnly` are how many, how large and how long, whichever was asked for. `CoordinatorRemovedVideo.was` is `members_only` for a video that was that before and is gone now.
+
 ## 0.31.0
 
 - **Segments marked by hand** (feature `CoordinatorFeature.SEGMENTS`), parts of a TubeArchivist video to skip beside SponsorBlock's own: `CoordinatorApi.getSegments(youtubeId)`, or for many videos at once, `saveSegment(youtubeId, segment)` and `deleteSegment(youtubeId, segmentId)`. A `CoordinatorSegment` has an ID the app makes, its `start` and `end` in seconds, and one of `CoordinatorSegment.CATEGORIES`. `CoordinatorEvent.segmentsChange` reads the `segments_changed` event.

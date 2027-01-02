@@ -225,4 +225,71 @@ class JrwiApiTest {
         assertNull(none.background)
         assertNull(none.logo)
     }
+
+    @Test
+    fun linesOfTranscripts() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"q":"lighthouse keeper","in":"transcripts","near":false,"page":1,"page_size":20,
+                    "total":{"transcripts":7,"comments":12},
+                    "items":[{"item":{"id":300,"title":"The Lighthouse"},"count":4,
+                    "hits":[{"line":212,"part":1,"start":4312.6,"speaker":"Zach","near":false,
+                    "text":"… the lighthouse keeper never","marks":[[6,16],[17,23]]},
+                    {"line":900,"part":null,"start":null,"speaker":null,"text":"keeper","marks":[[0,6]]}]}]}"""
+                )
+                .build()
+        )
+
+        val page = api().searchLines("lighthouse keeper", show = "tide", pageSize = 20)
+
+        val url = server.takeRequest().url
+        assertEquals("/api/search", url.encodedPath)
+        assertEquals("lighthouse keeper", url.queryParameter("q"))
+        assertEquals("transcripts", url.queryParameter("in"))
+        assertEquals("tide", url.queryParameter("show"))
+        assertEquals("best", url.queryParameter("order"))
+        assertNull(url.queryParameter("item"))
+        assertEquals(7, page.total.transcripts)
+        assertEquals(12, page.total.comments)
+        val found = page.items.single()
+        assertEquals(300L, found.item.id)
+        assertEquals(4, found.count)
+        val (timed, untimed) = found.hits
+        assertEquals(1, timed.part)
+        assertEquals(4312.6, timed.start)
+        assertEquals(listOf("lighthouse", "keeper"), timed.ranges.map { timed.text.substring(it) })
+        assertNull(untimed.start)
+        assertNull(untimed.part)
+    }
+
+    @Test
+    fun foundComments() = runTest {
+        server.enqueue(
+            MockResponse.Builder()
+                .body(
+                    """{"in":"comments","near":true,"total":{"transcripts":0,"comments":2},
+                    "items":[{"comment":{"id":"298:7","post_id":298,"author":{"name":"reader"},
+                    "body_text":"the lighthouse","like_count":3},"post":{"id":298,"title":"A post"},
+                    "reply_to":{"id":"298:1","author":{"name":"other"},"text":"first words"},
+                    "thread":"298:1","near":true,"text":"the lighthouse","marks":[[4,14]]},
+                    {"comment":{"id":"299:2"},"post":{"id":299},"reply_to":null,"thread":"299:2"}]}"""
+                )
+                .build()
+        )
+
+        val page = api().searchComments("lighthouse lamp", order = JrwiSearchOrder.NEWEST)
+
+        val url = server.takeRequest().url
+        assertEquals("comments", url.queryParameter("in"))
+        assertEquals("newest", url.queryParameter("order"))
+        assertTrue(page.near)
+        val (reply, top) = page.items
+        assertEquals("298:7", reply.comment.id)
+        assertEquals("other", reply.replyTo?.author?.name)
+        assertEquals("298:1", reply.thread)
+        assertEquals(298L, reply.post.id)
+        assertNull(top.replyTo)
+        assertTrue(top.marks.isEmpty())
+    }
 }

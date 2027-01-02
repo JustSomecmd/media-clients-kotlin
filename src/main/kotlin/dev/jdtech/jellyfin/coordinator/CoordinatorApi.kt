@@ -557,15 +557,22 @@ class CoordinatorApi(private val config: CoordinatorConfig) {
     /**
      * A page of the videos that can't be watched on YouTube any more, newest published first
      * ([size] up to 100). Needs [CoordinatorFeature.REMOVED_LIST]; while
-     * [CoordinatorRemoved.indexed] is null the list hasn't been read whole yet.
+     * [CoordinatorRemoved.indexed] is null the list hasn't been read whole yet. [kind] keeps it to
+     * one of the two, with [CoordinatorFeature.REMOVED_KINDS]; for the counts alone, ask for a
+     * [size] of 1.
      */
-    suspend fun getRemoved(page: Int = 1, size: Int? = null): CoordinatorRemoved =
+    suspend fun getRemoved(
+        page: Int = 1,
+        size: Int? = null,
+        kind: CoordinatorRemovedKind? = null,
+    ): CoordinatorRemoved =
         json.decodeFromString(
             CoordinatorRemoved.serializer(),
             get(
                 url("api/removed") {
                     addQueryParameter("page", page.toString())
                     size?.let { addQueryParameter("size", it.toString()) }
+                    kind?.let { addQueryParameter("kind", it.value) }
                 }
             ),
         )

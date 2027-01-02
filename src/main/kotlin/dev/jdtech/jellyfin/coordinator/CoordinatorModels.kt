@@ -84,6 +84,8 @@ object CoordinatorFeature {
      * there any more, each with the reason (v0.24)
      */
     const val REMOVED_CHECKED = "removed_checked"
+    /** `kind` and `counts` on `GET /api/removed` (v0.28): members only apart from the rest */
+    const val REMOVED_KINDS = "removed_kinds"
     /** `GET /api/watch-later`, `POST /api/watch-later/changed` and `watch_later_changed` (v0.7) */
     const val WATCH_LATER = "watch_later"
     /** `GET /api/channels/featured` (v0.7) */

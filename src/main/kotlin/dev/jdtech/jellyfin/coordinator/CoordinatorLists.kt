@@ -29,7 +29,48 @@ data class CoordinatorRemoved(
      * They're not in [videos] or [total].
      */
     val checking: Int = 0,
-)
+    /**
+     * How much there is of each reason, whatever kind was asked for (v0.28,
+     * [CoordinatorFeature.REMOVED_KINDS]), by its name in [TaUnavailableReason]; empty from an
+     * older coordinator.
+     */
+    val counts: Map<String, CoordinatorRemovedCount> = emptyMap(),
+) {
+    /** What's removed, private or gone with its account, added up; members only isn't in it. */
+    val unavailable: CoordinatorRemovedCount
+        get() =
+            counts
+                .filterKeys { TaUnavailableReason.of(it) != TaUnavailableReason.MEMBERS_ONLY }
+                .values
+                .fold(CoordinatorRemovedCount()) { sum, count -> sum + count }
+
+    /** What's for a channel's members. */
+    val membersOnly: CoordinatorRemovedCount
+        get() = counts[TaUnavailableReason.MEMBERS_ONLY.value] ?: CoordinatorRemovedCount()
+}
+
+/** Videos, their size in bytes and their playing time in seconds. */
+@Serializable
+data class CoordinatorRemovedCount(
+    val videos: Int = 0,
+    @SerialName("media_size") val mediaSize: Long = 0,
+    val duration: Double = 0.0,
+) {
+    operator fun plus(other: CoordinatorRemovedCount) =
+        CoordinatorRemovedCount(
+            videos + other.videos,
+            mediaSize + other.mediaSize,
+            duration + other.duration,
+        )
+}
+
+/** Which videos of [CoordinatorRemoved] to ask for (v0.28). */
+enum class CoordinatorRemovedKind(val value: String) {
+    /** Removed, private, or gone with the channel's account. */
+    UNAVAILABLE("unavailable"),
+    /** On YouTube still, for the channel's members. */
+    MEMBERS_ONLY("members_only"),
+}
 
 /**
  * Watch Later as the coordinator last read it: the custom playlist named "Watch Later", or null
@@ -133,6 +174,11 @@ data class CoordinatorRemovedVideo(
     val published: String? = null,
     val reason: String? = null,
     val words: String? = null,
+    /**
+     * What it was before (v0.28): `members_only` for one that was told of as that and is gone only
+     * now; null the first time a video is told of.
+     */
+    val was: String? = null,
 ) {
     /** One without a reason counts as removed. */
     val why: TaUnavailableReason

@@ -230,6 +230,65 @@ class JrwiApi(private val config: JrwiConfig) {
         )
 
     /**
+     * The transcripts' lines that have every word of [query], by episode, 20 a page (up to 50). The
+     * last word may be unfinished, and words in quotation marks go in that order. Needs
+     * [JrwiFeature.SEARCH_TEXT] (v0.44).
+     */
+    suspend fun searchLines(
+        query: String,
+        show: String? = null,
+        order: JrwiSearchOrder = JrwiSearchOrder.BEST,
+        page: Int = 1,
+        pageSize: Int? = null,
+    ): JrwiFoundPage<JrwiFoundEpisode> =
+        decode(searchText(JrwiSearchIn.TRANSCRIPTS, query, show, order, page, pageSize))
+
+    /** Every line of the one episode [itemId] that matches, in the order they're said. */
+    suspend fun searchLinesOf(itemId: Long, query: String): JrwiFoundEpisode? =
+        decode<JrwiFoundPage<JrwiFoundEpisode>>(
+                searchText(
+                    JrwiSearchIn.TRANSCRIPTS,
+                    query,
+                    show = null,
+                    order = JrwiSearchOrder.BEST,
+                    page = 1,
+                    pageSize = null,
+                    item = itemId,
+                )
+            )
+            .items
+            .firstOrNull()
+
+    /** The comments that have every word of [query], as [searchLines] finds lines. */
+    suspend fun searchComments(
+        query: String,
+        show: String? = null,
+        order: JrwiSearchOrder = JrwiSearchOrder.BEST,
+        page: Int = 1,
+        pageSize: Int? = null,
+    ): JrwiFoundPage<JrwiFoundComment> =
+        decode(searchText(JrwiSearchIn.COMMENTS, query, show, order, page, pageSize))
+
+    private suspend fun searchText(
+        within: JrwiSearchIn,
+        query: String,
+        show: String?,
+        order: JrwiSearchOrder,
+        page: Int,
+        pageSize: Int?,
+        item: Long? = null,
+    ): String =
+        get("api/search") {
+            addQueryParameter("q", query)
+            addQueryParameter("in", within.value)
+            show?.let { addQueryParameter("show", it) }
+            item?.let { addQueryParameter("item", it.toString()) }
+            addQueryParameter("order", order.value)
+            addQueryParameter("page", page.toString())
+            pageSize?.let { addQueryParameter("page_size", it.toString()) }
+        }
+
+    /**
      * The site's tags that archived posts carry, with how many posts each, as the web feed's tag
      * picker lists them. Suggested to the archiver; archivers without it answer 404.
      */

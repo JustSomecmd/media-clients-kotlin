@@ -317,6 +317,30 @@ class CoordinatorApiTest {
     }
 
     @Test
+    fun membersOnlyApart() = runBlocking {
+        server.enqueue(
+            json(
+                """{"videos":[],"total":36,"page":1,"page_size":1,"more":true,"indexed":"x","counts":{
+                "removed":{"videos":24,"media_size":25769803776,"duration":91840.5},
+                "account_terminated":{"videos":3,"media_size":3221225472,"duration":11520.0},
+                "private":{"videos":9,"media_size":9663676416,"duration":33900},
+                "members_only":{"videos":5,"media_size":5368709120,"duration":18060.0}}}"""
+            )
+        )
+
+        val page = api.getRemoved(size = 1, kind = CoordinatorRemovedKind.UNAVAILABLE)
+
+        assertEquals("unavailable", server.takeRequest().url.queryParameter("kind"))
+        assertEquals(36, page.unavailable.videos)
+        assertEquals(38654705664, page.unavailable.mediaSize)
+        assertEquals(137260.5, page.unavailable.duration)
+        assertEquals(5, page.membersOnly.videos)
+        // From a coordinator before v0.28
+        assertEquals(0, CoordinatorRemoved().unavailable.videos)
+        assertEquals(0, CoordinatorRemoved().membersOnly.videos)
+    }
+
+    @Test
     fun removedVideosHaveTheirReason() = runBlocking {
         server.enqueue(
             json(
@@ -410,6 +434,7 @@ class CoordinatorApiTest {
                     .toByteArray()
             ) as CoordinatorPushMessage.Event
         assertEquals(TaUnavailableReason.PRIVATE, private.event.removed?.why)
+        assertNull(private.event.removed?.was)
 
         val watchLater =
             api.readPushMessage(
