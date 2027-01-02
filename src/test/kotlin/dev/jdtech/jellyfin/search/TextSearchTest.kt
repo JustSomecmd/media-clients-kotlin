@@ -8,7 +8,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TextSearchTest {
-    private val line = "Well, the lighthouse keeper never comes down. He’s been up there, at the Café."
+    private val line =
+        "Well, the lighthouse keeper never comes down. He’s been up there, at the Café."
 
     private fun marked(typed: String, text: String = line): List<String>? =
         TextQuery(typed).find(text)?.marks?.map { text.substring(it) }

@@ -113,7 +113,10 @@ class TextResults<T>(val items: List<Pair<T, TextFound>>, val near: Boolean)
 
 /** Where in [text] what was typed is: [terms] of its words, at [marks]. */
 class TextFound(private val text: String, val terms: Int, val marks: List<IntRange>) {
-    /** The text around the first of them, up to about [length] characters, with "…" where it's cut. */
+    /**
+     * The text around the first of them, up to about [length] characters, with "…" where it's
+     * cut.
+     */
     fun piece(length: Int = PIECE): Piece {
         var from = 0
         var to = text.length
